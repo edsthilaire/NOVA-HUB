@@ -3244,13 +3244,16 @@ function redzlib:MakeWindow(Configs)
 	return Window
 end
 
+print("[NOVA] 1/4 Libreria cargada")
 local novalib = redzlib
+print("[NOVA] 2/4 Creando ventana...")
 local Window = novalib:MakeWindow({
 	Title = "NOVA HUB : Blox Fruits",
 	SubTitle = "by NOVA",
 	SaveFolder = "NOVA HUB | Blox Fruits.lua",
 })
 
+print("[NOVA] 3/4 Ventana creada, cargando UI...")
 local AFKOptions = {}
 
 --====================================================--
@@ -4612,12 +4615,13 @@ function EspIslands() end
 --====================================================--
 --  FINAL
 --====================================================--
+print("[NOVA] 4/4 NOVA HUB CARGADO OK")
 task.spawn(function()
 	local EffectContainer = ReplicatedStorage:WaitForChild("Effect", 9e9):WaitForChild("Container", 9e9)
 	RunService.RenderStepped:Connect(function()
 		local DeathEffect = EffectContainer:FindFirstChild("Death")
 		if DeathEffect then DeathEffect:Destroy() end
 	end)
-	hookfunction(error, function() end)
-	hookfunction(warn, function() end)
+	if hookfunction then hookfunction(error, function() end) end
+	if hookfunction then hookfunction(warn, function() end) end
 end)
