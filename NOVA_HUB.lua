@@ -957,6 +957,25 @@ function Hub.FindMob(name)
     return best
 end
 
+-- busca un spawn base en Workspace._WorldOrigin.EnemySpawns por nombre prefijo
+-- p.ej. FindMobSpawn("Desert Officer") devuelve la CFrame del spawn correspondiente
+function Hub.FindMobSpawn(baseName)
+    local spawns = Workspace:FindFirstChild("_WorldOrigin") and Workspace._WorldOrigin:FindFirstChild("EnemySpawns")
+    if not spawns then return nil end
+    local hrp = HRP()
+    local best, bestD = nil, math.huge
+    for _, s in next, spawns:GetChildren() do
+        -- el nombre del spawn trae "[Lv. X]", quitamos ese sufijo para comparar
+        local sBase = (s.Name:gsub("%s*%[Lv%.%s*%d+%]%s*$", ""))
+        if s.Name:find(baseName) or sBase:find(baseName) then
+            local pos = s.Position
+            local d = hrp and (pos - hrp.Position).Magnitude or 0
+            if d < bestD then bestD = d; best = s.CFrame end
+        end
+    end
+    return best
+end
+
 -- ------------------------- Bring Mobs / Hover -------------------------
 -- Bring Mobs: junta a todos los NPCs cercanos en un solo punto y los congela
 local frozen = {}
@@ -1491,7 +1510,7 @@ General:Toggle("Auto Kill Admin Boss Hop", false, function(on) F.AutoAdminBossHo
 -- Combat -----------------------------------------------------
 Combat:Separator("ATAQUE")
 Combat:Toggle("Kill Aura", false, function(on) F.KillAura = on end)
-Combat:Slider("Kill Aura Range", 5, 39, 25, function(v) F.KillAuraRange = v end)
+Combat:Slider("Kill Aura Range", 5, 39, 30, function(v) F.KillAuraRange = v end)
 Combat:Separator("BRING MOBS")
 Combat:Toggle("Magnet", false, function(on) F.Magnet = on end)
 Combat:Toggle("Bring Mob Fast", false, function(on) F.BringFast = on end)
@@ -1715,6 +1734,25 @@ TrackConn(RunService.Heartbeat:Connect(function(dt)
                 if F.AutoQuest and not hasQuest and slow then
                     Hub.TP(q[6], 300)
                     Call("StartQuest", q[4], q[5])
+                end
+                -- Si no encontramos mob vivo, intentar ir a un spawn (mobs no cargados aún / streaming)
+                if not mob then
+                    local spawn = Hub.FindMobSpawn(q[3])
+                    if spawn then
+                        -- teletransportar al spawn (respetar hover height)
+                        local hrp = HRP()
+                        if hrp then
+                            Hub.TP(spawn, 400)
+                            -- esperar un momento y hacer hover encima del spawn
+                            task.wait(0.5)
+                            Hub.HoverAbove(spawn, F.FarmHeight or 24)
+                        end
+                        -- ahora intentar encontrar el mob recién cargado
+                        mob = Hub.FindMob(q[3])
+                    else
+                        -- ni spawns disponibles: volver al área de la quest
+                        Hub.TP(q[6], 300)
+                    end
                 end
                 if mob and mob:FindFirstChild("HumanoidRootPart") then
                     if GatherActive() then Hub.BringNearby(mob, 130, GatherSpacing()) end
