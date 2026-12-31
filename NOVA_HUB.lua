@@ -179,7 +179,7 @@ function Hub.Tab(name)
         Tween:Create(btn, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.Accent }):Play()
     end)
 
-    function api.Separator(text)
+    function api.Separator(self, text)
         New("TextLabel", {
             Parent = page, Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
             Font = CONFIG.Font, TextSize = 12, Text = text,
@@ -187,7 +187,7 @@ function Hub.Tab(name)
         }, page)
     end
 
-    function api.Label(text)
+    function api.Label(self, text)
         local l = New("TextLabel", {
             Parent = page, Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
             Font = CONFIG.Font, TextSize = 12, Text = text,
@@ -196,7 +196,7 @@ function Hub.Tab(name)
         return function(s) l.Text = s end
     end
 
-    function api.Button(text, cb)
+    function api.Button(self, text, cb)
         local b = New("TextButton", {
             Parent = page, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
             BackgroundColor3 = CONFIG.BgDark, Font = CONFIG.Font, TextSize = 13,
@@ -212,7 +212,7 @@ function Hub.Tab(name)
         b.MouseButton1Click:Connect(function() pcall(cb) end)
     end
 
-    function api.Toggle(text, default, cb)
+    function api.Toggle(self, text, default, cb)
         local state = default and true or false
         local row = New("TextButton", {
             Parent = page, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
@@ -251,7 +251,7 @@ function Hub.Tab(name)
         if state then pcall(cb, true) end
     end
 
-    function api.Slider(text, min, max, default, cb)
+    function api.Slider(self, text, min, max, default, cb)
         local row = New("Frame", {
             Parent = page, Size = UDim2.new(1, 0, 0, 40),
             BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
@@ -296,7 +296,7 @@ function Hub.Tab(name)
         pcall(cb, val)
     end
 
-    function api.Dropdown(text, options, cb)
+    function api.Dropdown(self, text, options, cb)
         local open = false
         local box = New("Frame", {
             Parent = page, Size = UDim2.new(1, 0, 0, 28), ClipsDescendants = true,
@@ -349,7 +349,7 @@ function Hub.Tab(name)
         return api2
     end
 
-    function api.Textbox(text, cb)
+    function api.Textbox(self, text, cb)
         local box = New("Frame", {
             Parent = page, Size = UDim2.new(1, 0, 0, 28),
             BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
