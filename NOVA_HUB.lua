@@ -14,8 +14,8 @@ local CONFIG = {
     Red       = Color3.fromRGB(255, 95, 110),
     Font      = Enum.Font.GothamSemibold,
     FontBold  = Enum.Font.GothamBold,
-    W         = 760,
-    H         = 460,
+    W         = 480,
+    H         = 340,
 }
 
 local Players      = game:GetService("Players")
@@ -892,13 +892,21 @@ local function Alive()
     return h and hrp and h.Health > 0
 end
 
+local function ResetVel(hrp)
+    if not hrp then return end
+    pcall(function()
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+    end)
+end
+
 local tpTween
 function Hub.TP(pos, speed)
     local hrp = HRP()
     if not hrp or not pos then return end
     if tpTween then tpTween:Cancel(); tpTween = nil end
     local d = (pos.Position - hrp.Position).Magnitude
-    if d < 60 then hrp.CFrame = pos return end
+    if d < 60 then hrp.CFrame = pos; ResetVel(hrp); return end
     tpTween = Tween:Create(hrp, TweenInfo.new(d / (speed or 300), Enum.EasingStyle.Linear), { CFrame = pos })
     tpTween:Play()
 end
@@ -1110,10 +1118,7 @@ function Hub.HoverAbove(target, height)
     hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, h, 0))
     -- sin resetear velocidad la gravedad se acumula entre frames y el jugador
     -- se hunde poco a poco hasta quedar al alcance melee del NPC
-    pcall(function()
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
-    end)
+    ResetVel(hrp)
 end
 
 -- ============================================================
@@ -1982,9 +1987,11 @@ TrackConn(RunService.Heartbeat:Connect(function(dt)
             end)
         end
 
-        -- Walk on water: solo sube si está nadando, si no volaría sin parar
+        -- Walk on water: solo sube si está nadando; el ascenso es muy lento
+        -- (0.2 studs por heartbeat) para que no parezca "volar" fuera de agua
         if F.WalkWater and hum:GetState() == Enum.HumanoidStateType.Swimming then
-            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 1, 0) end)
+            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.2, 0) end)
+            ResetVel(hrp)
         end
 
         -- Lock Level
