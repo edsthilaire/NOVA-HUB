@@ -1028,6 +1028,20 @@ local function GroundCenter(hrp)
     return Vector3.new(hrp.Position.X, y, hrp.Position.Z)
 end
 
+-- Y de la superficie del agua por encima de 'pos' (nil si no hay agua)
+local function WaterSurfaceY(pos)
+    local origin = pos + Vector3.new(0, 50, 0)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local okc, char = pcall(function() return Char() end)
+    if okc and char then params.FilterDescendantsInstances = { char } end
+    local okr, hit = pcall(function()
+        return Workspace:Raycast(origin, Vector3.new(0, -1, 0), params)
+    end)
+    if okr and hit then return hit.Position.Y end
+    return nil
+end
+
 local function MobAlive(m)
     if not m or not m:IsDescendantOf(Workspace) then return false end
     local h = m:FindFirstChildOfClass("Humanoid")
@@ -1987,11 +2001,19 @@ TrackConn(RunService.Heartbeat:Connect(function(dt)
             end)
         end
 
-        -- Walk on water: solo sube si está nadando; el ascenso es muy lento
-        -- (0.2 studs por heartbeat) para que no parezca "volar" fuera de agua
+        -- Walk on water: mientras nadando, sube hasta salir del agua
         if F.WalkWater and hum:GetState() == Enum.HumanoidStateType.Swimming then
-            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.2, 0) end)
-            ResetVel(hrp)
+            local wy = hrp.Position.Y
+            local surfY = WaterSurfaceY(hrp.Position)
+            local targetY = surfY and (surfY + 2) or nil
+            if targetY and targetY > wy then
+                pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, targetY - wy, 0) end)
+                ResetVel(hrp)
+            elseif not targetY then
+                -- sin superficie detectable: avance muy lento
+                pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.2, 0) end)
+                ResetVel(hrp)
+            end
         end
 
         -- Lock Level
