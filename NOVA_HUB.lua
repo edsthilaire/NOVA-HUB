@@ -165,6 +165,11 @@ function Hub.Tab(name)
     local api = {}
     pages[#pages + 1] = { btn = btn, page = page }
 
+    if #pages == 1 then
+        page.Visible = true
+        btn.BackgroundColor3 = CONFIG.Accent
+    end
+
     btn.MouseButton1Click:Connect(function()
         for _, p in next, pages do
             p.page.Visible = false
