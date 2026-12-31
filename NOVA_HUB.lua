@@ -27,6 +27,8 @@ local Workspace    = game:GetService("Workspace")
 local HttpService  = game:GetService("HttpService")
 local Teleport     = game:GetService("TeleportService")
 local StarterGui   = game:GetService("StarterGui")
+local VIM          = game:GetService("VirtualUser")
+local Lighting     = game:GetService("Lighting")
 local LP           = Players.LocalPlayer
 
 local F = {}                 -- flags locales: un flag por toggle
@@ -136,8 +138,11 @@ local PageHolder = New("Frame", {
 }, Main)
 
 local pages = {}
-RunService.Heartbeat:Connect(function()
+RunService.RenderStepped:Connect(function()
     TabBar.CanvasSize = UDim2.new(0, 0, 0, TabList.AbsoluteContentSize.Y + 10)
+    for _, p in next, pages do
+        p.page.CanvasSize = UDim2.new(0, 0, 0, p.layout.AbsoluteContentSize.Y + 10)
+    end
 end)
 
 function Hub.Tab(name)
@@ -158,12 +163,10 @@ function Hub.Tab(name)
         Parent = page, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6),
     }, page)
     New("UIPadding", { Parent = page, PaddingTop = UDim.new(0, 2) }, page)
-    RunService.Heartbeat:Connect(function()
-        page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
-    end)
+
 
     local api = {}
-    pages[#pages + 1] = { btn = btn, page = page }
+    pages[#pages + 1] = { btn = btn, page = page, layout = layout }
 
     if #pages == 1 then
         page.Visible = true
@@ -401,10 +404,14 @@ end
 
 function Hub.Haki()
     local char = Char()
-    if char and not char:FindFirstChild("HasBuso") then Call("Buso") end
+    if char and not char:FindFirstChild("HasBuso") then Call("BuyHaki", "Buso") end
 end
 
+local hopping = false
 function Hub.Hop()
+    if hopping then return end
+    hopping = true
+    task.delay(4, function() hopping = false end)
     local ok, res = pcall(function()
         return game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId
             .. "/servers/Public?sortOrder=Asc&limit=100")
@@ -427,8 +434,10 @@ end
 
 function Hub.FindMob(name)
     for _, m in next, Hub.Enemies() do
-        if m.Name == name and m:FindFirstChild("HumanoidRootPart")
-        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
+        if string.find(m.Name, name, 1, true)
+        and m:FindFirstChild("HumanoidRootPart")
+        and m:FindFirstChildOfClass("Humanoid")
+        and m.Humanoid.Health > 0 then
             return m
         end
     end
@@ -444,39 +453,32 @@ function Hub.BringMob(mob, dist)
     mhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, dist or -4)
 end
 
+local function Attack(mob)
+    local hrp, char = HRP(), Char()
+    if not hrp or not mob or not char then return end
+    local mhrp = mob:FindFirstChild("HumanoidRootPart")
+    if not mhrp then return end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if tool and tool:FindFirstChild("RemoteFunctionShoot") then
+        pcall(function() tool.RemoteFunctionShoot:InvokeServer(mhrp.Position, mhrp) end)
+    else
+        pcall(function()
+            VIM:CaptureController()
+            VIM:Button1Down(Vector2.new(1280, 672))
+        end)
+    end
+end
+
 function Hub.FastAttack(mob, speed)
     local hrp, hum = HRP(), Hum()
-    if not hrp or not hum or hum.Health <= 0 then return end
-    local tool = hrp.Parent and hrp.Parent:FindFirstChildOfClass("Tool")
-    if not tool then return end
+    if not hrp or not hum or hum.Health <= 0 or not mob then return end
     local mhrp = mob:FindFirstChild("HumanoidRootPart")
     if not mhrp then return end
     local ok, hr = pcall(function() return mob.Humanoid end)
     if ok and hr then hr.AutoRotate = false end
     if mhrp:FindFirstChild("BodyGyro") then mhrp.BodyGyro.Enabled = false end
     hrp.CFrame = mhrp.CFrame * CFrame.new(0, 0, 2)
-    local ok2, act = pcall(function() return tool:FindFirstChildOfClass("Activation") end)
-    if ok2 and act and act:FindFirstChild("Hit") then
-        for _ = 1, speed or 5 do
-            pcall(function() act.Hit:FireServer(mhrp) end)
-        end
-    end
-end
-
-local function Attack(mob)
-    local hrp = HRP()
-    if not hrp or not mob then return end
-    local mhrp = mob:FindFirstChild("HumanoidRootPart")
-    if not mhrp then return end
-    local tool = hrp.Parent and hrp.Parent:FindFirstChildOfClass("Tool")
-    if not tool then return end
-    local ok, act = pcall(function() return tool:FindFirstChildOfClass("Activation") end)
-    if ok and act and act:FindFirstChild("Hit") then
-        pcall(function() act.Hit:FireServer(mhrp) end)
-    elseif fireclickdetector then
-        local cd = mhrp:FindFirstChildOfClass("ClickDetector")
-        if cd then pcall(function() fireclickdetector(cd) end) end
-    end
+    for _ = 1, speed or 5 do Attack(mob) end
 end
 
 -- ------------------------- quests por nivel -------------------------
@@ -508,7 +510,7 @@ local QUESTS = {
     {525,549,"Royal Squad","SkyExp2Quest",1,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
     {550,624,"Royal Soldier","SkyExp2Quest",2,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
     {625,649,"Galley Pirate","FountainQuest",1,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
-    {650,math.huge,"Galley Captain","FountainQuest",2,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
+    {650,699,"Galley Captain","FountainQuest",2,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
     -- Sea 2
     {700,724,"Raider","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
     {725,774,"Mercenary","Area1Quest",2,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
@@ -531,7 +533,7 @@ local QUESTS = {
     {1350,1374,"Arctic Warrior","FrostQuest",1,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93),Vector3.new(-6508.56,5000.03,-132.84)},
     {1375,1424,"Snow Lurker","FrostQuest",2,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
     {1425,1449,"Sea Soldier","ForgottenQuest",1,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
-    {1450,math.huge,"Water Fighter","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    {1450,1499,"Water Fighter","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
     -- Sea 3
     {1500,1524,"Pirate Millionaire","PiratePortQuest",1,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
     {1525,1574,"Pistol Billionaire","PiratePortQuest",2,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
@@ -558,7 +560,7 @@ local QUESTS = {
     {2200,2224,"Cookie Crafter","CakeQuest1",1,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
     {2225,2249,"Cake Guard","CakeQuest1",2,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
     {2250,2274,"Baking Staff","CakeQuest2",1,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
-    {2275,math.huge,"Head Baker","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
+    {2275,2624,"Head Baker","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
 }
 
 local function CheckQuest()
@@ -692,7 +694,7 @@ Misc:Toggle("ESP Flower", false, function(on) F.ESPFlower = on end)
 Misc:Toggle("ESP Island", false, function(on) F.ESPIsland = on end)
 Misc:Toggle("Remove Fog", false, function(on)
     F.RemoveFog = on
-    pcall(function() Workspace.FogEnd = on and math.huge or 1000 end)
+    pcall(function() Lighting.FogEnd = on and math.huge or 1000 end)
 end)
 Misc:Toggle("NoClip", false, function(on) F.NoClip = on end)
 Misc:Toggle("Walk on Water", false, function(on) F.WalkWater = on end)
@@ -752,7 +754,7 @@ Fruits:Toggle("Auto Drop Fruit", false, function(on) F.AutoDropFruit = on end)
 Fruits:Toggle("Auto Store Fruit", false, function(on) F.AutoStoreFruit = on end)
 Fruits:Toggle("Grab Fruit", false, function(on) F.GrabFruit = on end)
 Fruits:Toggle("Bring All Fruit", false, function(on) F.BringAllFruit = on end)
-Fruits:Dropdown("Select Fruit", {"Dragon", "Kitsune", "Rumble", "Quake", "Light", "Dark", "Love", "Venom", "Buddha", "Flame", "Ice", "Magma", "Diamond", "Ghost", "Rubber", "Barrier", "Phoenix", "Dough", "Spider", "Tiger", "Blizzard", "Sound", "Portal", "Gravity", "Control", "Yeti", "Mammoth", "Shadow", "Fish", "Lucky", "Dragon"}, function(v) F.SelectFruit = v end)
+Fruits:Dropdown("Select Fruit", {"Dragon", "Kitsune", "Rumble", "Quake", "Light", "Dark", "Love", "Venom", "Buddha", "Flame", "Ice", "Magma", "Diamond", "Ghost", "Rubber", "Barrier", "Phoenix", "Dough", "Spider", "Tiger", "Blizzard", "Sound", "Portal", "Gravity", "Control", "Yeti", "Mammoth", "Shadow", "Fish", "Lucky"}, function(v) F.SelectFruit = v end)
 
 -- ============================================================
 --  UN SOLO BUCLE
@@ -792,7 +794,8 @@ RunService.Heartbeat:Connect(function(dt)
             local q = CheckQuest()
             if q then
                 local mob = Hub.FindMob(q[3])
-                if F.AutoQuest and not LP.Data:FindFirstChild("Quest") then
+                local hasQuest = LP.PlayerGui:FindFirstChild("Main") and LP.PlayerGui.Main:FindFirstChild("Quest")
+                if F.AutoQuest and not hasQuest then
                     Hub.TP(q[6], 300)
                     Call("StartQuest", q[4], q[5])
                 end
@@ -864,61 +867,65 @@ RunService.Heartbeat:Connect(function(dt)
     end)
 end)
 
--- ESP (un solo sistema)
+-- ESP (un solo sistema, fusionado en el segundo bucle)
 local ESPs = {}
-local function ESP(obj, color, name)
-    if ESPs[obj] then return end
+local function ESP(obj, color, tag)
+    if not obj or ESPs[obj] then return end
     local h = Instance.new("Highlight")
     h.FillColor = color or Color3.fromRGB(255, 60, 60)
     h.OutlineColor = Color3.new(1, 1, 1)
     h.Parent = obj
-    ESPs[obj] = h
+    ESPs[obj] = { h = h, tag = tag }
 end
-local function ClearESP(flag)
-    for obj, h in next, ESPs do
-        if not obj:IsDescendantOf(Workspace) then ESPs[obj] = nil end
+local function ClearESP(tag)
+    for obj, e in next, ESPs do
+        if e.tag == tag then e.h:Destroy(); ESPs[obj] = nil end
     end
 end
-
-RunService.Heartbeat:Connect(function()
-    pcall(function()
-        if F.ESPPlayer then
-            for _, pl in next, Players:GetPlayers() do
-                if pl ~= LP and pl.Character then ESP(pl.Character, Color3.fromRGB(255, 60, 60), pl.Name) end
-            end
+local espAcc = 0
+local function ESPUpdate(dt)
+    espAcc = espAcc + dt
+    if espAcc < 0.5 then return end
+    espAcc = 0
+    for obj, e in next, ESPs do
+        if not obj:IsDescendantOf(Workspace) then e.h:Destroy(); ESPs[obj] = nil end
+    end
+    if not F.ESPPlayer then ClearESP("player") end
+    if not F.ESPFruit then ClearESP("fruit") end
+    if not F.ESPChest then ClearESP("chest") end
+    if not F.ESPFlower then ClearESP("flower") end
+    if not F.ESPIsland then ClearESP("island") end
+    if not F.HighlightMode then ClearESP("mob") end
+    local desc = Workspace:GetDescendants()
+    for _, c in next, desc do
+        if F.ESPChest and c.Name == "Chest" then ESP(c, Color3.fromRGB(0, 200, 255), "chest")
+        elseif F.ESPFlower and c.Name == "Flower" then ESP(c, Color3.fromRGB(200, 0, 200), "flower")
+        elseif F.ESPIsland and c.Name == "Island" then ESP(c, Color3.fromRGB(0, 255, 100), "island") end
+    end
+    if F.ESPFruit then
+        for _, f in next, Workspace:GetChildren() do
+            if f:IsA("Tool") and f:FindFirstChild("Handle") then ESP(f.Handle, Color3.fromRGB(255, 200, 0), "fruit") end
         end
-        if F.ESPFruit then
-            for _, f in next, Workspace:GetChildren() do
-                if f:IsA("Tool") then ESP(f.Handle, Color3.fromRGB(255, 200, 0)) end
-            end
+    end
+    if F.ESPPlayer then
+        for _, pl in next, Players:GetPlayers() do
+            if pl ~= LP and pl.Character then ESP(pl.Character, Color3.fromRGB(255, 60, 60), "player") end
         end
-        if F.ESPChest then
-            for _, c in next, Workspace:GetDescendants() do
-                if c.Name == "Chest" then ESP(c, Color3.fromRGB(0, 200, 255)) end
-            end
-        end
-        if F.ESPFlower then
-            for _, c in next, Workspace:GetDescendants() do
-                if c.Name == "Flower" then ESP(c, Color3.fromRGB(200, 0, 200)) end
-            end
-        end
-        if F.ESPIsland then
-            for _, c in next, Workspace:GetDescendants() do
-                if c.Name == "Island" then ESP(c, Color3.fromRGB(0, 255, 100)) end
-            end
-        end
-        if F.HighlightMode then
-            for _, m in next, Hub.Enemies() do ESP(m, CONFIG.Accent) end
-        end
-    end)
-end)
+    end
+    if F.HighlightMode then
+        for _, m in next, Hub.Enemies() do ESP(m, CONFIG.Accent, "mob") end
+    end
+end
 
 Notify(CONFIG.Name, "Cargado · Sea " .. SEA .. " · Tecla: " .. CONFIG.ToggleKey.Name)
 -- ============================================================
 --  EXTRAS + SEGUNDO BUCLE (features del original)
 -- ============================================================
-local WhiteOverlay = New("Frame", { Parent = Gui, Size = UDim2.new(1, 0, 1, 0),
-    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false, ZIndex = 9999 }, Gui)
+Gui.DisplayOrder = 999
+local WhiteGui = New("ScreenGui", { Name = "WhiteScreenGui", Parent = CoreGui,
+    DisplayOrder = -999, ResetOnSpawn = false }, CoreGui)
+local WhiteOverlay = New("Frame", { Parent = WhiteGui, Size = UDim2.new(1, 0, 1, 0),
+    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false }, WhiteGui)
 
 local Extras = Hub.Tab("Extras")
 Extras:Separator("ATTACK")
@@ -931,11 +938,7 @@ Extras:Toggle("Delete Attack FIx", false, function(on) F.DeleteAttackFix = on en
 Extras:Toggle("Remove Damage", false, function(on) F.RemoveDamage = on end)
 Extras:Toggle("Auto Dought Boss", false, function(on) F.AutoDoughtBoss = on end)
 Extras:Separator("VISUAL / MISC")
-Extras:Toggle("RTX Mode", false, function(on) F.RTX = on
-    pcall(function()
-        game:GetService("Lighting").Technology = on and Enum.Technology.Future or Enum.Technology.ShadowMap
-    end)
-end)
+Extras:Toggle("RTX Mode", false, function(on) F.RTX = on end)
 Extras:Toggle("Infinite Obversation Range", false, function(on) F.InfObRange = on end)
 Extras:Toggle("Start Bounty Lock", false, function(on) F.StartBountyLock = on end)
 Extras:Separator("STATS")
@@ -971,11 +974,12 @@ local function UseSkill(key)
 end
 
 local function AddStat(name, amt)
-    pcall(function() Call("AddStats", name, amt or 100) end)
+    pcall(function() Call("AddPoint", name, amt or 100) end)
 end
 
 local acc2 = 0
 RunService.Heartbeat:Connect(function(dt)
+    ESPUpdate(dt)
     acc2 = acc2 + dt
     local slow2 = acc2 > 0.25
     if slow2 then acc2 = 0 end
@@ -1010,7 +1014,6 @@ RunService.Heartbeat:Connect(function(dt)
             end)
         end
         if F.RemoveDamage then
-            pcall(function() hum:SetAttribute("DamageTaken", 0) end)
             pcall(function() hum.MaxHealth = math.huge end)
         end
 
@@ -1058,7 +1061,7 @@ RunService.Heartbeat:Connect(function(dt)
         if F.AutoDragonTalon and slow2 then Call("BuyDragonTalon") end
         if F.AutoRainbowHaki and slow2 then Call("BuyHaki", "RainbowHaki") end
         if F.AutoObservation and slow2 then Call("BuyHaki", "Observation") end
-        if F.AutoRace and slow2 then Call("ActivateRace") end
+        if F.AutoRace and slow2 then Call("RaceActive") end
 
         -- Bosses por nombre (Sea 1)
         if F.AutoSaber and not FarmMob("Saber") and slow2 then Hub.Hop() end
@@ -1087,34 +1090,34 @@ RunService.Heartbeat:Connect(function(dt)
         if F.AutoHallowHop and slow2 and not Hub.FindMob("Hallow Scythe") then Hub.Hop() end
         if F.AutoEliteHunter and slow2 then Call("EliteHunter") end
         if F.AutoEliteHunterHop and slow2 then Hub.Hop() end
-        if F.AutoAdminBoss and slow2 then Call("AdminBoss") end
+        if F.AutoAdminBoss and slow2 then Call("AdminBoss", "Spawn") end
         if F.AutoAdminBossHop and slow2 then Hub.Hop() end
 
         -- Mastery
         if F.AutoBFMastery then FarmMob("Fishman Warrior") end
         if F.AutoGunMastery then FarmMob("Pirate") end
-        if F.AutoFactory and slow2 then Call("Factory") end
-        if F.AutoMystic and slow2 then Call("MysticIsland") end
+        if F.AutoFactory and slow2 then Call("Factory", "Start") end
+        if F.AutoMystic and slow2 then Call("MysticIsland", "Start") end
         if F.AutoEctoplasm and slow2 then Call("Ectoplasm") end
-        if F.AutoYama and slow2 then Call("Yama") end
-        if F.AutoEvoRace and slow2 then Call("EvoRace") end
-        if F.AutoBartilo and slow2 then Call("BartiloQuest") end
-        if F.AutoHolyTorch and slow2 then Call("HolyTorch") end
+        if F.AutoYama and slow2 then Call("Yama", "Start") end
+        if F.AutoEvoRace and slow2 then Call("RaceEvolve") end
+        if F.AutoBartilo and slow2 then Call("BartiloQuest", "Start") end
+        if F.AutoHolyTorch and slow2 then Call("HolyTorch", "Start") end
 
         -- Sea 2 / 3
-        if F.AutoSecondSea and slow2 then Call("SecondSea") end
-        if F.AutoThirdSea and slow2 then Call("ThirdSea") end
-        if F.AutoObservationFarm and slow2 then Call("ObservationFarm") end
+        if F.AutoSecondSea and slow2 then Call("TravelDressrosa") end
+        if F.AutoThirdSea and slow2 then Call("TravelThirdSea") end
+        if F.AutoObservationFarm and slow2 then FarmMob("Observation") end
         if F.AutoObservationHop and slow2 then Hub.Hop() end
-        if F.AutoEnhance and slow2 then Call("Enhance") end
+        if F.AutoEnhance and slow2 then Call("Enhance", "Start") end
         if F.AutoEnhanceHop and slow2 then Hub.Hop() end
 
         -- Raids
-        if F.AutoSelectDungeon and slow2 then Call("SelectDungeon", F.SelectChip or "Flame") end
-        if F.AutoBuyChip and slow2 then Call("BuyChip", F.SelectChip or "Flame") end
-        if F.AutoStartRaid and slow2 then Call("StartRaid") end
-        if F.AutoDungeon and slow2 then Call("Dungeon") end
-        if F.AutoAwakener and slow2 then Call("Awakener") end
+        if F.AutoSelectDungeon and slow2 then Call("RaidsNpc", "Select", F.SelectChip or "Flame") end
+        if F.AutoBuyChip and slow2 then Call("RaidsNpc", "Buy", F.SelectChip or "Flame") end
+        if F.AutoStartRaid and slow2 then Call("RaidsNpc", "Start") end
+        if F.AutoDungeon and slow2 then Call("RaidsNpc", "Start") end
+        if F.AutoAwakener and slow2 then Call("Awakener", "Awaken") end
 
         -- Players
         if F.AimbotGun and slow2 then
@@ -1145,11 +1148,11 @@ RunService.Heartbeat:Connect(function(dt)
                 end
             end
         end
-        if F.StartBountyLock and slow2 then Call("BountyLock", true) end
+        if F.StartBountyLock and slow2 then Call("LockBounty", true) end
 
         -- Fruits
-        if F.AutoBuyFruit and slow2 then Call("BuyFruit", F.SelectFruit or "Dragon") end
-        if F.AutoRandomFruit and slow2 then Call("RandomFruit") end
+        if F.AutoBuyFruit and slow2 then Call("PurchaseRawFruit", F.SelectFruit or "Dragon") end
+        if F.AutoRandomFruit and slow2 then Call("Cousin", "Buy") end
         if F.AutoDropFruit and slow2 then Call("DropFruit") end
         if F.BringAllFruit and slow2 then
             for _, f in next, Workspace:GetChildren() do
