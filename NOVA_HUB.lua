@@ -1361,6 +1361,14 @@ local QUESTS2 = {
     {1375,1424,"Snow Lurker [Lv. 1375]","FrostQuest",2,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
     {1425,1449,"Sea Soldier [Lv. 1425]","ForgottenQuest",1,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
     {1450,1499,"Water Fighter [Lv. 1450]","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    -- Nuevos enemigos Sea 2 (rangos 2000+ para no romper CheckQuest en niveles bajos):
+    {2000,2024,"Diamond [Lv. 750]","Area2Quest",3,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
+    {2025,2049,"Jeremy [Lv. 850]","Area2Quest",3,CFrame.new(638.44,71.77,918.28,0.14,0,0.99,0,1,0,-0.99,0,0.14)},
+    {2050,2074,"Orbitus [Lv. 925]","MarineQuest3",3,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {2075,2099,"Smoke Admiral [Lv. 1150]","FireSideQuest",3,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {2100,2124,"Ice Admiral [Lv. 1400]","FrostQuest",3,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
+    {2125,2149,"Tide Keeper [Lv. 1475]","ForgottenQuest",3,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    {2150,2174,"Darkbeard [Lv. 1000] (Raid Boss)","Area2Quest",3,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
 }
 local QUESTS3 = {
 {1500,1524,"Pirate Millionaire [Lv. 1500]","PiratePortQuest",1,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
@@ -1389,6 +1397,12 @@ local QUESTS3 = {
     {2225,2249,"Cake Guard [Lv. 2225]","CakeQuest1",2,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
     {2250,2274,"Baking Staff [Lv. 2250]","CakeQuest2",1,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
     {2275,2624,"Head Baker [Lv. 2275]","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
+    -- Nuevos enemigos Sea 3 (rangos 2625+ para no romper CheckQuest):
+    {2625,2649,"Stone [Lv. 1550]","PiratePortQuest",3,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {2650,2674,"Captain Elephant [Lv. 1875]","DeepForestIsland3",3,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {2675,2699,"Kilo Admiral [Lv. 1750]","MarineTreeIsland",3,CFrame.new(2180.54,27.82,-6741.55,-0.97,0,0.26,0,1,0,-0.26,0,-0.97)},
+    {2700,2724,"Beautiful Pirate [Lv. 1950]","DeepForestIsland",3,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
+    {2725,2749,"Darkbeard [Lv. 1000] (Raid Boss)","CakeQuest2",3,CFrame.new(-1927.92,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
 }
 
 local function CheckQuest()
