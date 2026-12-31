@@ -433,11 +433,17 @@ function Hub.Enemies()
 end
 
 function Hub.FindMob(name)
-    for _, m in next, Hub.Enemies() do
-        if string.find(m.Name, name, 1, true)
+    local list = Hub.Enemies()
+    for _, m in next, list do
+        if m.Name == name and m:FindFirstChild("HumanoidRootPart")
+        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
+            return m
+        end
+    end
+    for _, m in next, list do
+        if m.Name:sub(1, #name) == name
         and m:FindFirstChild("HumanoidRootPart")
-        and m:FindFirstChildOfClass("Humanoid")
-        and m.Humanoid.Health > 0 then
+        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
             return m
         end
     end
@@ -483,93 +489,104 @@ end
 
 -- ------------------------- quests por nivel -------------------------
 -- {min, max, mob, quest, stage, cf, entrance}
-local QUESTS = {
-    -- Sea 1
-    {1,9,"Bandit","BanditQuest1",1,CFrame.new(1059.37,15.45,1550.42,0.94,0,-0.34,0,1,0,0.34,0,0.94)},
-    {10,14,"Monkey","JungleQuest",1,CFrame.new(-1598.09,35.55,153.38,0,0,1,0,1,0,-1,0,0)},
-    {15,29,"Gorilla","JungleQuest",2,CFrame.new(-1598.09,35.55,153.38,0,0,1,0,1,0,-1,0,0)},
-    {30,39,"Pirate","BuggyQuest1",1,CFrame.new(-1141.07,4.10,3831.55,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
-    {40,59,"Brute","BuggyQuest1",2,CFrame.new(-1141.07,4.10,3831.55,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
-    {60,74,"Desert Bandit","DesertQuest",1,CFrame.new(894.49,5.14,4392.43,0.82,0,-0.57,0,1,0,0.57,0,0.82)},
-    {75,89,"Desert Officer","DesertQuest",2,CFrame.new(894.49,5.14,4392.43,0.82,0,-0.57,0,1,0,0.57,0,0.82)},
-    {90,99,"Snow Bandit","SnowQuest",1,CFrame.new(1389.74,88.15,-1298.91,-0.34,0,0.94,0,1,0,-0.94,0,-0.34)},
-    {100,119,"Snowman","SnowQuest",2,CFrame.new(1389.74,88.15,-1298.91,-0.34,0,0.94,0,1,0,-0.94,0,-0.34)},
-    {120,149,"Chief Petty Officer","MarineQuest2",1,CFrame.new(-5039.59,27.35,4324.68,0,0,-1,0,1,0,1,0,0)},
-    {150,174,"Sky Bandit","SkyQuest",1,CFrame.new(-4839.53,716.37,-2619.44,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
-    {175,189,"Dark Master","SkyQuest",2,CFrame.new(-4839.53,716.37,-2619.44,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
-    {190,209,"Prisoner","PrisonerQuest",1,CFrame.new(5308.93,1.66,475.12,-0.09,0,-1.00,0,1,0,1.00,0,-0.09)},
-    {210,249,"Dangerous Prisoner","PrisonerQuest",2,CFrame.new(5308.93,1.66,475.12,-0.09,0,-1.00,0,1,0,1.00,0,-0.09)},
-    {250,274,"Toga Warrior","ColosseumQuest",1,CFrame.new(-1580.05,6.35,-2986.48,-0.52,0,-0.86,0,1,0,0.86,0,-0.52)},
-    {275,299,"Gladiator","ColosseumQuest",2,CFrame.new(-1580.05,6.35,-2986.48,-0.52,0,-0.86,0,1,0,0.86,0,-0.52)},
-    {300,324,"Military Soldier","MagmaQuest",1,CFrame.new(-5313.37,10.95,8515.29,-0.50,0,0.87,0,1,0,-0.87,0,-0.50)},
-    {325,374,"Military Spy","MagmaQuest",2,CFrame.new(-5313.37,10.95,8515.29,-0.50,0,0.87,0,1,0,-0.87,0,-0.50)},
-    {375,399,"Fishman Warrior","FishmanQuest",1,CFrame.new(61122.65,18.50,1569.40),Vector3.new(61163.85,11.68,1819.78)},
-    {400,449,"Fishman Commando","FishmanQuest",2,CFrame.new(61122.65,18.50,1569.40),Vector3.new(61163.85,11.68,1819.78)},
-    {450,474,"God's Guard","SkyExp1Quest",1,CFrame.new(-4721.89,843.87,-1949.97,1.00,0,-0.09,0,1,0,0.09,0,1.00),Vector3.new(-4607.82,872.54,-1667.56)},
-    {475,524,"Shanda","SkyExp1Quest",2,CFrame.new(-7859.10,5544.19,-381.48,-0.42,0,0.91,0,1,0,-0.91,0,-0.42),Vector3.new(-7894.62,5547.14,-380.29)},
-    {525,549,"Royal Squad","SkyExp2Quest",1,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
-    {550,624,"Royal Soldier","SkyExp2Quest",2,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
-    {625,649,"Galley Pirate","FountainQuest",1,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
-    {650,699,"Galley Captain","FountainQuest",2,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
-    -- Sea 2
-    {700,724,"Raider","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
-    {725,774,"Mercenary","Area1Quest",2,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
-    {775,799,"Swan Pirate","Area2Quest",1,CFrame.new(638.44,71.77,918.28,0.14,0,0.99,0,1,0,-0.99,0,0.14)},
-    {800,874,"Factory Staff","Area2Quest",2,CFrame.new(632.70,73.11,918.67,0,0,-1,0,1,0,1,0,0)},
-    {875,899,"Marine Lieutenant","MarineQuest3",1,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
-    {900,949,"Marine Captain","MarineQuest3",2,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
-    {950,974,"Zombie","ZombieQuest",1,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
-    {975,999,"Vampire","ZombieQuest",2,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
-    {1000,1049,"Snow Trooper","SnowMountainQuest",1,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
-    {1050,1099,"Winter Warrior","SnowMountainQuest",2,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
-    {1100,1124,"Lab Subordinate","IceSideQuest",1,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
-    {1125,1174,"Horned Warrior","IceSideQuest",2,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
-    {1175,1199,"Magma Ninja","FireSideQuest",1,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
-    {1200,1249,"Lava Pirate","FireSideQuest",2,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
-    {1250,1274,"Ship Deckhand","ShipQuest1",1,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
-    {1275,1299,"Ship Engineer","ShipQuest1",2,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
-    {1300,1324,"Ship Steward","ShipQuest2",1,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
-    {1325,1349,"Ship Officer","ShipQuest2",2,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
-    {1350,1374,"Arctic Warrior","FrostQuest",1,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93),Vector3.new(-6508.56,5000.03,-132.84)},
-    {1375,1424,"Snow Lurker","FrostQuest",2,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
-    {1425,1449,"Sea Soldier","ForgottenQuest",1,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
-    {1450,1499,"Water Fighter","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
-    -- Sea 3
-    {1500,1524,"Pirate Millionaire","PiratePortQuest",1,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
-    {1525,1574,"Pistol Billionaire","PiratePortQuest",2,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
-    {1575,1599,"Dragon Crew Warrior","AmazonQuest",1,CFrame.new(5832.84,51.68,-1101.52,0.90,0,-0.44,0,1,0,0.44,0,0.90)},
-    {1600,1624,"Dragon Crew Archer","AmazonQuest",2,CFrame.new(5833.11,51.60,-1103.07)},
-    {1625,1649,"Female Islander","AmazonQuest2",1,CFrame.new(5446.88,601.63,749.46)},
-    {1650,1699,"Giant Islander","AmazonQuest2",2,CFrame.new(5446.88,601.63,749.46)},
-    {1700,1724,"Marine Commodore","MarineTreeIsland",1,CFrame.new(2180.54,27.82,-6741.55,-0.97,0,0.26,0,1,0,-0.26,0,-0.97)},
-    {1725,1774,"Marine Rear Admiral","MarineTreeIsland",2,CFrame.new(2179.99,28.73,-6740.06)},
-    {1775,1799,"Fishman Raider","DeepForestIsland3",1,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
-    {1800,1824,"Fishman Captain","DeepForestIsland3",2,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
-    {1825,1849,"Forest Pirate","DeepForestIsland",1,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
-    {1850,1899,"Mythological Pirate","DeepForestIsland",2,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
-    {1900,1924,"Jungle Pirate","DeepForestIsland2",1,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
-    {1925,1974,"Musketeer Pirate","DeepForestIsland2",2,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
-    {1975,1999,"Reborn Skeleton","HauntedQuest1",1,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
-    {2000,2024,"Living Zombie","HauntedQuest1",2,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
-    {2025,2049,"Demonic Soul","HauntedQuest2",1,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
-    {2050,2074,"Posessed Mummy","HauntedQuest2",2,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
-    {2075,2099,"Peanut Scout","NutsIslandQuest",1,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
-    {2100,2124,"Peanut President","NutsIslandQuest",2,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
-    {2125,2149,"Ice Cream Chef","IceCreamIslandQuest",1,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
-    {2150,2199,"Ice Cream Commander","IceCreamIslandQuest",2,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
-    {2200,2224,"Cookie Crafter","CakeQuest1",1,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
-    {2225,2249,"Cake Guard","CakeQuest1",2,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
-    {2250,2274,"Baking Staff","CakeQuest2",1,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
-    {2275,2624,"Head Baker","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
+-- ------------------------- quests por nivel -------------------------
+-- {min, max, "Nombre [Lv. X]", "Quest", etapa, CFrame, [entrada]}
+-- Indice 1 = inicio Pirata - Indice 2 = inicio Marine
+local QUESTS1 = {
+    {1,9,"Bandit [Lv. 5]","BanditQuest1",1,CFrame.new(1059.37195,15.4495068,1550.4231,0.939700544,0,-0.341998369,0,1,0,0.341998369,0,0.939700544)},
+    {1,9,"Trainee [Lv. 5]","MarineQuest1",1,CFrame.new(-2566.4296875,6.8556680679321,2045.2561035156)},
+    {10,14,"Monkey [Lv. 14]","JungleQuest",1,CFrame.new(-1598.08911,35.5501175,153.377838,0,0,1,0,1,0,-1,0,0)},
+    {15,29,"Gorilla [Lv. 20]","JungleQuest",2,CFrame.new(-1598.08911,35.5501175,153.377838,0,0,1,0,1,0,-1,0,0)},
+    {30,39,"Pirate [Lv. 35]","BuggyQuest1",1,CFrame.new(-1141.07483,4.10001802,3831.5498,0.965929627,0,-0.258804798,0,1,0,0.258804798,0,0.965929627)},
+    {40,59,"Brute [Lv. 45]","BuggyQuest1",2,CFrame.new(-1141.07483,4.10001802,3831.5498,0.965929627,0,-0.258804798,0,1,0,0.258804798,0,0.965929627)},
+    {60,74,"Desert Bandit [Lv. 60]","DesertQuest",1,CFrame.new(894.488647,5.14000702,4392.43359,0.819155693,0,-0.573571265,0,1,0,0.573571265,0,0.819155693)},
+    {75,89,"Desert Officer [Lv. 75]","DesertQuest",2,CFrame.new(894.488647,5.14000702,4392.43359,0.819155693,0,-0.573571265,0,1,0,0.573571265,0,0.819155693)},
+    {90,99,"Snow Bandit [Lv. 90]","SnowQuest",1,CFrame.new(1389.74451,88.1519318,-1298.90796,-0.342042685,0,0.939684391,0,1,0,-0.939684391,0,-0.342042685)},
+    {100,119,"Snowman [Lv. 100]","SnowQuest",2,CFrame.new(1389.74451,88.1519318,-1298.90796,-0.342042685,0,0.939684391,0,1,0,-0.939684391,0,-0.342042685)},
+    {120,149,"Chief Petty Officer [Lv. 120]","MarineQuest2",1,CFrame.new(-5039.58643,27.3500385,4324.68018,0,0,-1,0,1,0,1,0,0)},
+    {150,174,"Sky Bandit [Lv. 150]","SkyQuest",1,CFrame.new(-4839.53027,716.368591,-2619.44165,0.866007268,0,0.500031412,0,1,0,-0.500031412,0,0.866007268)},
+    {175,189,"Dark Master [Lv. 175]","SkyQuest",2,CFrame.new(-4839.53027,716.368591,-2619.44165,0.866007268,0,0.500031412,0,1,0,-0.500031412,0,0.866007268)},
+    {190,209,"Prisoner [Lv. 190]","PrisonerQuest",1,CFrame.new(5308.93115,1.65517521,475.120514,-0.0894274712,0,-0.995993316,0,1,0,0.995993316,0,-0.0894274712)},
+    {210,219,"Dangerous Prisoner [Lv. 210]","PrisonerQuest",2,CFrame.new(5308.93115,1.65517521,475.120514,-0.0894274712,0,-0.995993316,0,1,0,0.995993316,0,-0.0894274712)},
+    {220,249,"Ruthless Prisoner [Lv. 220]","PrisonerQuest",3,CFrame.new(5308.93115,1.65517521,475.120514,-0.0894274712,0,-0.995993316,0,1,0,0.995993316,0,-0.0894274712)},
+    {250,274,"Toga Warrior [Lv. 250]","ColosseumQuest",1,CFrame.new(-1580.04663,6.35000277,-2986.47534,-0.515037298,0,-0.857167721,0,1,0,0.857167721,0,-0.515037298)},
+    {275,299,"Gladiator [Lv. 275]","ColosseumQuest",2,CFrame.new(-1580.04663,6.35000277,-2986.47534,-0.515037298,0,-0.857167721,0,1,0,0.857167721,0,-0.515037298)},
+    {300,324,"Military Soldier [Lv. 300]","MagmaQuest",1,CFrame.new(-5313.37012,10.9500084,8515.29395,-0.499959469,0,0.866048813,0,1,0,-0.866048813,0,-0.499959469)},
+    {325,374,"Military Spy [Lv. 325]","MagmaQuest",2,CFrame.new(-5313.37012,10.9500084,8515.29395,-0.499959469,0,0.866048813,0,1,0,-0.866048813,0,-0.499959469)},
+    {375,399,"Fishman Warrior [Lv. 375]","FishmanQuest",1,CFrame.new(61122.65234375,18.497442245483,1569.3997802734),Vector3.new(61163.8515625,11.6796875,1819.7841796875)},
+    {400,449,"Fishman Commando [Lv. 400]","FishmanQuest",2,CFrame.new(61122.65234375,18.497442245483,1569.3997802734),Vector3.new(61163.8515625,11.6796875,1819.7841796875)},
+    {450,474,"God's Guard [Lv. 450]","SkyExp1Quest",1,CFrame.new(-4721.88867,843.874695,-1949.96643,0.996191859,0,-0.0871884301,0,1,0,0.0871884301,0,0.996191859),Vector3.new(-4607.82275,872.54248,-1667.55688)},
+    {475,524,"Shanda [Lv. 475]","SkyExp1Quest",2,CFrame.new(-7859.09814,5544.19043,-381.476196,-0.422592998,0,0.906319618,0,1,0,-0.906319618,0,-0.422592998),Vector3.new(-7894.6176757813,5547.1416015625,-380.29119873047)},
+    {525,549,"Royal Squad [Lv. 525]","SkyExp2Quest",1,CFrame.new(-7906.81592,5634.6626,-1411.99194,0,0,-1,0,1,0,1,0,0)},
+    {550,624,"Royal Soldier [Lv. 550]","SkyExp2Quest",2,CFrame.new(-7906.81592,5634.6626,-1411.99194,0,0,-1,0,1,0,1,0,0)},
+    {625,649,"Galley Pirate [Lv. 625]","FountainQuest",1,CFrame.new(5259.81982,37.3500175,4050.0293,0.087131381,0,0.996196866,0,1,0,-0.996196866,0,0.087131381)},
+    {650,math.huge,"Galley Captain [Lv. 650]","FountainQuest",2,CFrame.new(5259.81982,37.3500175,4050.0293,0.087131381,0,0.996196866,0,1,0,-0.996196866,0,0.087131381)},
+}
+local QUESTS2 = {
+{700,724,"Raider [Lv. 700]","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
+    {725,774,"Mercenary [Lv. 725]","Area1Quest",2,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
+    {775,799,"Swan Pirate [Lv. 775]","Area2Quest",1,CFrame.new(638.44,71.77,918.28,0.14,0,0.99,0,1,0,-0.99,0,0.14)},
+    {800,874,"Factory Staff [Lv. 800]","Area2Quest",2,CFrame.new(632.70,73.11,918.67,0,0,-1,0,1,0,1,0,0)},
+    {875,899,"Marine Lieutenant [Lv. 875]","MarineQuest3",1,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {900,949,"Marine Captain [Lv. 900]","MarineQuest3",2,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {950,974,"Zombie [Lv. 950]","ZombieQuest",1,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
+    {975,999,"Vampire [Lv. 975]","ZombieQuest",2,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
+    {1000,1049,"Snow Trooper [Lv. 1000]","SnowMountainQuest",1,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
+    {1050,1099,"Winter Warrior [Lv. 1050]","SnowMountainQuest",2,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
+    {1100,1124,"Lab Subordinate [Lv. 1100]","IceSideQuest",1,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
+    {1125,1174,"Horned Warrior [Lv. 1125]","IceSideQuest",2,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
+    {1175,1199,"Magma Ninja [Lv. 1175]","FireSideQuest",1,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1200,1249,"Lava Pirate [Lv. 1200]","FireSideQuest",2,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1250,1274,"Ship Deckhand [Lv. 1250]","ShipQuest1",1,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
+    {1275,1299,"Ship Engineer [Lv. 1275]","ShipQuest1",2,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
+    {1300,1324,"Ship Steward [Lv. 1300]","ShipQuest2",1,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
+    {1325,1349,"Ship Officer [Lv. 1325]","ShipQuest2",2,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
+    {1350,1374,"Arctic Warrior [Lv. 1350]","FrostQuest",1,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93),Vector3.new(-6508.56,5000.03,-132.84)},
+    {1375,1424,"Snow Lurker [Lv. 1375]","FrostQuest",2,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
+    {1425,1449,"Sea Soldier [Lv. 1425]","ForgottenQuest",1,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    {1450,1499,"Water Fighter [Lv. 1450]","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+}
+local QUESTS3 = {
+{1500,1524,"Pirate Millionaire [Lv. 1500]","PiratePortQuest",1,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {1525,1574,"Pistol Billionaire [Lv. 1525]","PiratePortQuest",2,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {1575,1599,"Dragon Crew Warrior [Lv. 1575]","AmazonQuest",1,CFrame.new(5832.84,51.68,-1101.52,0.90,0,-0.44,0,1,0,0.44,0,0.90)},
+    {1600,1624,"Dragon Crew Archer [Lv. 1600]","AmazonQuest",2,CFrame.new(5833.11,51.60,-1103.07)},
+    {1625,1649,"Female Islander [Lv. 1625]","AmazonQuest2",1,CFrame.new(5446.88,601.63,749.46)},
+    {1650,1699,"Giant Islander [Lv. 1650]","AmazonQuest2",2,CFrame.new(5446.88,601.63,749.46)},
+    {1700,1724,"Marine Commodore [Lv. 1700]","MarineTreeIsland",1,CFrame.new(2180.54,27.82,-6741.55,-0.97,0,0.26,0,1,0,-0.26,0,-0.97)},
+    {1725,1774,"Marine Rear Admiral [Lv. 1725]","MarineTreeIsland",2,CFrame.new(2179.99,28.73,-6740.06)},
+    {1775,1799,"Fishman Raider [Lv. 1775]","DeepForestIsland3",1,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1800,1824,"Fishman Captain [Lv. 1800]","DeepForestIsland3",2,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1825,1849,"Forest Pirate [Lv. 1825]","DeepForestIsland",1,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
+    {1850,1899,"Mythological Pirate [Lv. 1850]","DeepForestIsland",2,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
+    {1900,1924,"Jungle Pirate [Lv. 1900]","DeepForestIsland2",1,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
+    {1925,1974,"Musketeer Pirate [Lv. 1925]","DeepForestIsland2",2,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
+    {1975,1999,"Reborn Skeleton [Lv. 1975]","HauntedQuest1",1,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
+    {2000,2024,"Living Zombie [Lv. 2000]","HauntedQuest1",2,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
+    {2025,2049,"Demonic Soul [Lv. 2025]","HauntedQuest2",1,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
+    {2050,2074,"Posessed Mummy [Lv. 2050]","HauntedQuest2",2,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
+    {2075,2099,"Peanut Scout [Lv. 2075]","NutsIslandQuest",1,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
+    {2100,2124,"Peanut President [Lv. 2100]","NutsIslandQuest",2,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
+    {2125,2149,"Ice Cream Chef [Lv. 2125]","IceCreamIslandQuest",1,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
+    {2150,2199,"Ice Cream Commander [Lv. 2150]","IceCreamIslandQuest",2,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
+    {2200,2224,"Cookie Crafter [Lv. 2200]","CakeQuest1",1,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
+    {2225,2249,"Cake Guard [Lv. 2225]","CakeQuest1",2,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
+    {2250,2274,"Baking Staff [Lv. 2250]","CakeQuest2",1,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
+    {2275,2624,"Head Baker [Lv. 2275]","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
 }
 
 local function CheckQuest()
     local lvl = Level()
-    for _, q in next, QUESTS do
-        if lvl >= q[1] and lvl <= q[2] then
-            local min = SEA == 1 and 1 or SEA == 2 and 700 or 1500
-            if lvl >= min then return q end
-        end
+    local table = SEA == 1 and QUESTS1 or SEA == 2 and QUESTS2 or SEA == 3 and QUESTS3
+    if not table then return end
+
+    if SEA == 1 and lvl <= 9 then
+        local marine = LP.Team and LP.Team.Name == "Marines"
+        return marine and QUESTS1[2] or QUESTS1[1]
+    end
+
+    for _, q in next, table do
+        if lvl >= q[1] and lvl <= q[2] then return q end
     end
 end
 
