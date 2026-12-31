@@ -1,17 +1,18 @@
 --==============================================================
---  MiHub — Blox Fruits · un archivo, sin loadstring, sin key, sin webhook
+--  NOVA HUB — Blox Fruits · un archivo, sin loadstring, sin key, sin webhook
 --  Mar 1: 2753915549 · Mar 2: 4442272183 · Mar 3: 7449423635
 --  Executor: sethiddenproperty, getgc, getupvalues/setupvalue,
 --  firetouchinterest, fireclickdetector, setclipboard, setfpscap, queue_on_teleport
 --==============================================================
 
 local CONFIG = {
-    Name      = "MiHub",
+    Name      = "NOVA HUB",
     ToggleKey = Enum.KeyCode.RightControl,
-    Accent    = Color3.fromRGB(255, 60, 60),
-    Bg        = Color3.fromRGB(45, 45, 45),
-    BgDark    = Color3.fromRGB(32, 32, 32),
-    Text      = Color3.fromRGB(230, 230, 230),
+    Accent    = Color3.fromRGB(130, 110, 255),
+    Accent2   = Color3.fromRGB(70, 140, 255),
+    Bg        = Color3.fromRGB(14, 16, 32),
+    BgDark    = Color3.fromRGB(22, 25, 46),
+    Text      = Color3.fromRGB(225, 228, 245),
     Font      = Enum.Font.GothamSemibold,
     W         = 640,
     H         = 360,
@@ -45,8 +46,10 @@ local function Level() return LP.Data and LP.Data:FindFirstChild("Level") and LP
 
 -- ------------------------- UI base -------------------------
 pcall(function()
-    local old = CoreGui:FindFirstChild(CONFIG.Name)
-    if old then old:Destroy() end
+    for _, n in next, { CONFIG.Name, "MiHub" } do
+        local old = CoreGui:FindFirstChild(n)
+        if old then old:Destroy() end
+    end
 end)
 
 local function New(class, props, parent)
@@ -76,19 +79,80 @@ local Main = New("Frame", {
     Size = UDim2.new(0, CONFIG.W, 0, CONFIG.H),
     BackgroundColor3 = CONFIG.Bg, BorderSizePixel = 0,
 }, Gui)
-Corner(Main, 8)
+Corner(Main, 10)
+New("UIStroke", {
+    Parent = Main, Thickness = 1.5, Color = CONFIG.Accent,
+    Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+}, Main)
+
+-- campo de estrellas (decoración estilo espacio)
+local Stars = New("Frame", {
+    Name = "Stars", Parent = Main, Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1, ZIndex = 0,
+}, Main)
+for _ = 1, 45 do
+    local s = New("Frame", {
+        Parent = Stars, BorderSizePixel = 0, ZIndex = 0,
+        Size = UDim2.new(0, math.random(1, 2), 0, math.random(1, 2)),
+        Position = UDim2.new(math.random(), 0, math.random(), 0),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = math.random(30, 80) / 100,
+    }, Stars)
+    Corner(s, 2)
+end
+task.spawn(function()
+    while Gui.Parent do
+        for _, s in next, Stars:GetChildren() do
+            if s:IsA("Frame") then
+                Tween:Create(s, TweenInfo.new(math.random(8, 20) / 10, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+                    { BackgroundTransparency = math.random(10, 85) / 100 }):Play()
+            end
+        end
+        task.wait(1.2)
+    end
+end)
 
 local Top = New("Frame", {
     Name = "Top", Parent = Main, Size = UDim2.new(1, 0, 0, 30),
-    BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, ZIndex = 2,
 }, Main)
+New("UIGradient", {
+    Parent = Top,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 34, 92)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 28, 62)),
+    }),
+}, Top)
 
 New("TextLabel", {
-    Parent = Top, BackgroundTransparency = 1,
-    Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(0, 200, 1, 0),
+    Parent = Top, BackgroundTransparency = 1, ZIndex = 3,
+    Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(0, 300, 1, 0),
     Font = CONFIG.Font, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left,
-    Text = CONFIG.Name .. " · Sea " .. SEA, TextColor3 = CONFIG.Accent,
+    Text = "🚀 " .. CONFIG.Name .. " · Sea " .. SEA, TextColor3 = CONFIG.Text,
 }, Top)
+
+-- botón minimizar / restaurar
+local MinBtn = New("TextButton", {
+    Parent = Top, ZIndex = 3, AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, 24, 0, 22),
+    BackgroundColor3 = CONFIG.Bg, BorderSizePixel = 0,
+    Font = CONFIG.Font, TextSize = 16, Text = "–", TextColor3 = CONFIG.Text,
+    AutoButtonColor = false,
+}, Top)
+Corner(MinBtn, 5)
+MinBtn.MouseEnter:Connect(function()
+    Tween:Create(MinBtn, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.Accent }):Play()
+end)
+MinBtn.MouseLeave:Connect(function()
+    Tween:Create(MinBtn, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.Bg }):Play()
+end)
+local minimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    MinBtn.Text = minimized and "+" or "–"
+    Tween:Create(Main, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = minimized and UDim2.new(0, CONFIG.W, 0, 30) or UDim2.new(0, CONFIG.W, 0, CONFIG.H) }):Play()
+end)
 
 -- drag
 local function Drag(handle, target)
@@ -152,7 +216,11 @@ function Hub.Tab(name)
         Font = CONFIG.Font, TextSize = 13, Text = name,
         TextColor3 = CONFIG.Text, AutoButtonColor = false,
     }, TabBar)
-    Corner(btn, 5)
+    Corner(btn, 6)
+    New("UIStroke", {
+        Parent = btn, Thickness = 1, Color = CONFIG.Accent, Transparency = 0.7,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, btn)
 
     local page = New("ScrollingFrame", {
         Parent = PageHolder, Size = UDim2.new(1, 0, 1, 0),
@@ -281,6 +349,7 @@ function Hub.Tab(name)
 
         local held = false
         local function set(x)
+            if bar.AbsoluteSize.X <= 0 then return end
             local pct = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
             val = math.floor(min + (max - min) * pct + 0.5)
             fill.Size = UDim2.new(pct, 0, 1, 0)
@@ -386,13 +455,15 @@ local function Alive()
     return h and hrp and h.Health > 0
 end
 
+local tpTween
 function Hub.TP(pos, speed)
     local hrp = HRP()
     if not hrp or not pos then return end
+    if tpTween then tpTween:Cancel(); tpTween = nil end
     local d = (pos.Position - hrp.Position).Magnitude
-    local t = Tween:Create(hrp, TweenInfo.new(d / (speed or 300), Enum.EasingStyle.Linear), { CFrame = pos })
-    t:Play()
-    if d < 60 then t:Cancel(); hrp.CFrame = pos end
+    if d < 60 then hrp.CFrame = pos return end
+    tpTween = Tween:Create(hrp, TweenInfo.new(d / (speed or 300), Enum.EasingStyle.Linear), { CFrame = pos })
+    tpTween:Play()
 end
 
 function Hub.Equip(name)
@@ -435,15 +506,14 @@ end
 function Hub.FindMob(name)
     local list = Hub.Enemies()
     for _, m in next, list do
-        if m.Name == name and m:FindFirstChild("HumanoidRootPart")
-        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
+        local h = m:FindFirstChildOfClass("Humanoid")
+        if m.Name == name and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
             return m
         end
     end
     for _, m in next, list do
-        if m.Name:sub(1, #name) == name
-        and m:FindFirstChild("HumanoidRootPart")
-        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
+        local h = m:FindFirstChildOfClass("Humanoid")
+        if m.Name:sub(1, #name) == name and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
             return m
         end
     end
@@ -471,6 +541,7 @@ local function Attack(mob)
         pcall(function()
             VIM:CaptureController()
             VIM:Button1Down(Vector2.new(1280, 672))
+            VIM:Button1Up(Vector2.new(1280, 672))
         end)
     end
 end
@@ -577,15 +648,15 @@ local QUESTS3 = {
 
 local function CheckQuest()
     local lvl = Level()
-    local table = SEA == 1 and QUESTS1 or SEA == 2 and QUESTS2 or SEA == 3 and QUESTS3
-    if not table then return end
+    local quests = SEA == 1 and QUESTS1 or SEA == 2 and QUESTS2 or SEA == 3 and QUESTS3
+    if not quests then return end
 
     if SEA == 1 and lvl <= 9 then
         local marine = LP.Team and LP.Team.Name == "Marines"
         return marine and QUESTS1[2] or QUESTS1[1]
     end
 
-    for _, q in next, table do
+    for _, q in next, quests do
         if lvl >= q[1] and lvl <= q[2] then return q end
     end
 end
@@ -804,15 +875,16 @@ RunService.Heartbeat:Connect(function(dt)
             end)
         end
 
-        if F.AutoHaki then Hub.Haki() end
+        if F.AutoHaki and slow then Hub.Haki() end
 
         -- Auto Farm
         if F.AutoFarm then
             local q = CheckQuest()
             if q then
                 local mob = Hub.FindMob(q[3])
-                local hasQuest = LP.PlayerGui:FindFirstChild("Main") and LP.PlayerGui.Main:FindFirstChild("Quest")
-                if F.AutoQuest and not hasQuest then
+                local hasQuest = false
+                pcall(function() hasQuest = LP.PlayerGui.Main.Quest.Visible end)
+                if F.AutoQuest and not hasQuest and slow then
                     Hub.TP(q[6], 300)
                     Call("StartQuest", q[4], q[5])
                 end
@@ -828,10 +900,11 @@ RunService.Heartbeat:Connect(function(dt)
 
         if F.AutoBoss then
             local boss = Hub.Enemies()[1]
-            if boss then
+            local bhrp = boss and boss:FindFirstChild("HumanoidRootPart")
+            if bhrp then
                 if F.BringMob then Hub.BringMob(boss, F.BringDist or 4) end
                 if F.FastAttack then Hub.FastAttack(boss, F.FastSpeed or 5)
-                else Hub.TP(boss.HumanoidRootPart.CFrame, 300) end
+                else Hub.TP(bhrp.CFrame, 300) end
             end
         end
 
@@ -846,9 +919,10 @@ RunService.Heartbeat:Connect(function(dt)
 
         if F.AutoBounty then
             for _, pl in next, Players:GetPlayers() do
-                if pl ~= LP and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-                and pl.Character.Humanoid.Health > 0 then
-                    Hub.TP(pl.Character.HumanoidRootPart.CFrame, 300)
+                local ph = pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+                local prp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+                if pl ~= LP and ph and prp and ph.Health > 0 then
+                    Hub.TP(prp.CFrame, 300)
                     Attack(pl.Character)
                     break
                 end
@@ -862,8 +936,8 @@ RunService.Heartbeat:Connect(function(dt)
             end
         end
 
-        if F.AutoStoreFruit then
-            pcall(function() Call("StoreFruit", true) end)
+        if F.AutoStoreFruit and slow then
+            Call("StoreFruit", true)
         end
 
         if F.GrabFruit then
@@ -940,7 +1014,7 @@ Notify(CONFIG.Name, "Cargado · Sea " .. SEA .. " · Tecla: " .. CONFIG.ToggleKe
 -- ============================================================
 Gui.DisplayOrder = 999
 local WhiteGui = New("ScreenGui", { Name = "WhiteScreenGui", Parent = CoreGui,
-    DisplayOrder = -999, ResetOnSpawn = false }, CoreGui)
+    DisplayOrder = 0, ResetOnSpawn = false }, CoreGui)
 local WhiteOverlay = New("Frame", { Parent = WhiteGui, Size = UDim2.new(1, 0, 1, 0),
     BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false }, WhiteGui)
 
@@ -979,9 +1053,9 @@ end
 local function FireSkill(key)
     local tool = Char() and Char():FindFirstChildOfClass("Tool")
     if not tool then return end
-    local act = tool:FindFirstChildOfClass("Activation")
+    local act = tool:FindFirstChild("Activation")
     local skill = act and act:FindFirstChild(key)
-    if skill then pcall(function() skill:FireServer() end) end
+    if skill and skill:IsA("RemoteEvent") then pcall(function() skill:FireServer() end) end
 end
 
 local function UseSkill(key)
@@ -1053,9 +1127,9 @@ RunService.Heartbeat:Connect(function(dt)
             end)
         end
 
-        -- Walk on water
-        if F.WalkWater then
-            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.5, 0) end)
+        -- Walk on water: solo sube si está nadando, si no volaría sin parar
+        if F.WalkWater and hum:GetState() == Enum.HumanoidStateType.Swimming then
+            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 1, 0) end)
         end
 
         -- Lock Level
@@ -1096,7 +1170,8 @@ RunService.Heartbeat:Connect(function(dt)
         -- Bosses genéricos
         if F.AutoAllBoss and slow2 then
             local boss = Hub.Enemies()[1]
-            if boss then Hub.TP(boss.HumanoidRootPart.CFrame, 300); Attack(boss) end
+            local bhrp = boss and boss:FindFirstChild("HumanoidRootPart")
+            if bhrp then Hub.TP(bhrp.CFrame, 300); Attack(boss) end
         end
         if F.AutoAllBossHop and slow2 and not Hub.Enemies()[1] then Hub.Hop() end
         if F.AutoSaberHop and slow2 and not Hub.FindMob("Saber") then Hub.Hop() end
