@@ -36,9 +36,12 @@ local F = {}                 -- flags locales: un flag por toggle
 local Hub = {}
 local CommF = Replicated:WaitForChild("Remotes"):WaitForChild("CommF_")
 
-local SEA = (game.PlaceId == 2753915549 and 1)
-    or (game.PlaceId == 4442272183 and 2)
-    or (game.PlaceId == 7449423635 and 3) or 1
+-- placeIds nuevos (actualización dic 2026); si el ID no coincide, inferir por nivel
+local SEA = ({ [2753915549] = 1, [4442272183] = 2, [7449423635] = 3, [85211729168715] = 1 })[game.PlaceId]
+if not SEA then
+    local lvl = LP.Data and LP.Data:FindFirstChild("Level") and LP.Data.Level.Value or 0
+    SEA = (lvl >= 1500 and 3) or (lvl >= 700 and 2) or 1
+end
 
 local function Call(...) return pcall(CommF.InvokeServer, CommF, ...) end
 local function Fire(...) pcall(CommF.FireServer, CommF, ...) end
@@ -504,16 +507,18 @@ function Hub.Enemies()
 end
 
 function Hub.FindMob(name)
+    -- los mobs ya no traen el sufijo "[Lv. X]" en el nombre; aceptar ambos formatos
+    local base = (name:gsub("%s*%[Lv%.%s*%d+%]%s*$", ""))
     local list = Hub.Enemies()
     for _, m in next, list do
         local h = m:FindFirstChildOfClass("Humanoid")
-        if m.Name == name and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
+        if (m.Name == name or m.Name == base) and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
             return m
         end
     end
     for _, m in next, list do
         local h = m:FindFirstChildOfClass("Humanoid")
-        if m.Name:sub(1, #name) == name and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
+        if m.Name:sub(1, #base) == base and m:FindFirstChild("HumanoidRootPart") and h and h.Health > 0 then
             return m
         end
     end
@@ -529,11 +534,88 @@ function Hub.BringMob(mob, dist)
     mhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, dist or -4)
 end
 
+-- ataque real de combate: funciona en el aire y en movimiento
+local CombatFramework, RegisterAttack, RegisterHit
+task.spawn(function()
+    pcall(function()
+        CombatFramework = require(LP:WaitForChild("PlayerScripts"):WaitForChild("CombatFramework", 10))
+    end)
+    -- si la ruta del módulo cambió, buscar la tabla del framework en la GC
+    if not CombatFramework and getgc then
+        pcall(function()
+            for _, v in next, getgc(true) do
+                if typeof(v) == "table" and rawget(v, "activeController") then
+                    CombatFramework = v
+                    break
+                end
+            end
+        end)
+    end
+    pcall(function()
+        local Net = require(Replicated:WaitForChild("Modules", 10):WaitForChild("Net", 10))
+        RegisterAttack = Net:RemoteEvent("RegisterAttack")
+        RegisterHit = Net:RemoteEvent("RegisterHit")
+    end)
+end)
+
+local function CurrentBlade()
+    local ac = CombatFramework and CombatFramework.activeController
+    local blade = ac and ac.blades and ac.blades[1]
+    local char = Char()
+    if not blade or not char then return nil end
+    while blade.Parent and blade.Parent ~= char do blade = blade.Parent end
+    return blade.Parent == char and blade or nil
+end
+
+local function AttackAir(mobs)
+    local ac = CombatFramework and CombatFramework.activeController
+    if not ac then return false end
+    local char = Char()
+    if char and not char:FindFirstChildOfClass("Tool") then Hub.Equip("Combat") end
+    -- hitbox gigante + sin cooldown: el propio juego registra los golpes
+    -- con la firma correcta de sus remotes (válido en el aire)
+    pcall(function()
+        ac.hitboxMagnitude = math.max(F.KillAuraRange or 15, 60)
+        ac.timeToNextAttack = 0
+        ac.increment = 3
+        ac.focusStart = 0
+        ac.attacking = false
+        ac.blocking = false
+    end)
+    local hit = pcall(function() ac:attack() end)
+    -- respaldo: remotes directos por si el controlador no ataca
+    if RegisterAttack and RegisterHit then
+        local blade = CurrentBlade()
+        if blade then
+            pcall(function()
+                RegisterAttack:FireServer()
+                for _, m in next, mobs do
+                    local mh = m:FindFirstChildOfClass("Humanoid")
+                    local mhrp = m:FindFirstChild("HumanoidRootPart")
+                    if mh and mhrp and mh.Health > 0 then
+                        RegisterHit:FireServer(mhrp, { { mh, mhrp } }, blade, ac.attackNumber or 1)
+                    end
+                end
+            end)
+        end
+    end
+    -- respaldo final: clic virtual; con el hitbox ampliado alcanza a todos
+    pcall(function()
+        VIM:CaptureController()
+        VIM:Button1Down(Vector2.new(1280, 672))
+        VIM:Button1Up(Vector2.new(1280, 672))
+    end)
+    return hit
+end
+Hub.AttackAir = AttackAir
+
 local function Attack(mob)
     local hrp, char = HRP(), Char()
     if not hrp or not mob or not char then return end
     local mhrp = mob:FindFirstChild("HumanoidRootPart")
     if not mhrp then return end
+    -- el juego ya no auto-equipa el arma; sin tool no hay daño
+    if not char:FindFirstChildOfClass("Tool") then Hub.Equip("Combat") end
     local tool = char:FindFirstChildOfClass("Tool")
     if tool and tool:FindFirstChild("RemoteFunctionShoot") then
         pcall(function() tool.RemoteFunctionShoot:InvokeServer(mhrp.Position, mhrp) end)
@@ -554,7 +636,12 @@ function Hub.FastAttack(mob, speed)
     local ok, hr = pcall(function() return mob.Humanoid end)
     if ok and hr then hr.AutoRotate = false end
     if mhrp:FindFirstChild("BodyGyro") then mhrp.BodyGyro.Enabled = false end
-    hrp.CFrame = mhrp.CFrame * CFrame.new(0, 0, 2)
+    if AttackAir({ mob }) then return end
+    -- solo teletransportar si está lejos: con Bring Mob activo, re-TP cada frame
+    -- hace que jugador y mob se persigan y se alejen sin parar (drift)
+    if (mhrp.Position - hrp.Position).Magnitude > 8 then
+        hrp.CFrame = mhrp.CFrame * CFrame.new(0, 0, 2)
+    end
     for _ = 1, speed or 5 do Attack(mob) end
 end
 
@@ -883,7 +970,10 @@ RunService.Heartbeat:Connect(function(dt)
             if q then
                 local mob = Hub.FindMob(q[3])
                 local hasQuest = false
-                pcall(function() hasQuest = LP.PlayerGui.Main.Quest.Visible end)
+                pcall(function() hasQuest = LP.PlayerGui.HUDRoot.Root.HUD.CoreSafeArea.QuestWindow.Visible end)
+                if not hasQuest then
+                    pcall(function() hasQuest = LP.PlayerGui.Main.Quest.Visible end)
+                end
                 if F.AutoQuest and not hasQuest and slow then
                     Hub.TP(q[6], 300)
                     Call("StartQuest", q[4], q[5])
@@ -894,6 +984,9 @@ RunService.Heartbeat:Connect(function(dt)
                     else Hub.TP(mob.HumanoidRootPart.CFrame, 300); Attack(mob) end
                 elseif q[7] then
                     Call("requestEntrance", q[7])
+                elseif slow then
+                    -- sin mobs a la vista (streaming): volver al área de la quest
+                    Hub.TP(q[6], 300)
                 end
             end
         end
@@ -909,11 +1002,17 @@ RunService.Heartbeat:Connect(function(dt)
         end
 
         if F.KillAura then
+            local targets = {}
             for _, m in next, Hub.Enemies() do
+                local mh = m:FindFirstChildOfClass("Humanoid")
                 local mhrp = m:FindFirstChild("HumanoidRootPart")
-                if mhrp and (mhrp.Position - hrp.Position).Magnitude <= (F.KillAuraRange or 15) then
-                    Attack(m)
+                if mh and mhrp and mh.Health > 0
+                    and (mhrp.Position - hrp.Position).Magnitude <= (F.KillAuraRange or 15) then
+                    targets[#targets + 1] = m
                 end
+            end
+            if #targets > 0 and not AttackAir(targets) then
+                for _, m in next, targets do Attack(m) end
             end
         end
 
