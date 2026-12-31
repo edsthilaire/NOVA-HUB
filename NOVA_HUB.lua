@@ -1,4627 +1,911 @@
---====================================================--
---  NOVA HUB : Blox Fruits
---  Copia de REDz Hub (Scribd) renombrado a NOVA HUB
---  Pegar en executor: loadstring(game:HttpGet("..."))()
---====================================================--
+--==============================================================
+--  MiHub — Blox Fruits · un archivo, sin loadstring, sin key, sin webhook
+--  Mar 1: 2753915549 · Mar 2: 4442272183 · Mar 3: 7449423635
+--  Executor: sethiddenproperty, getgc, getupvalues/setupvalue,
+--  firetouchinterest, fireclickdetector, setclipboard, setfpscap, queue_on_teleport
+--==============================================================
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local VirtualUser = game:GetService("VirtualUser")
-local Lighting = game:GetService("Lighting")
-local Workspace = game:GetService("Workspace")
-local UserInputService = game:GetService("UserInputService")
-
-local Player = Players.LocalPlayer
-local Camera = Workspace.CurrentCamera
-local Mouse = Player:GetMouse()
-
-local PlayerLevel = Player:WaitForChild("level")
-local MaxLavel = 2550
-local IsOwner = game.PrivateServerOwnerId == Player.UserId
-
--- Sea detection
-local PlaceId = game.PlaceId
-local Sea1, Sea2, Sea3 = false, false, false
-if PlaceId == 2753915549 then Sea1 = true
-elseif PlaceId == 4442272183 then Sea2 = true
-elseif PlaceId == 7449423635 then Sea3 = true end
-
-local Enemies = Workspace:WaitForChild("Enemies", 9e9)
-local Map = Workspace:WaitForChild("Map", 9e9)
-
--- Defaults
-getgenv().FarmPos = Vector3.new(0, 20, 10)
-getgenv().FarmDistance = 20
-getgenv().TweenSpeed = 170
-getgenv().BringMobsDistance = 250
-getgenv().AutoClickDelay = 0.2
-getgenv().FastAttack = true
-getgenv().AttackDistance = true
-getgenv().AutoClick = true
-getgenv().BringMobs = true
-getgenv().AutoHaki = true
-getgenv().WalkOnWater = true
-getgenv().AntiAFK = true
-getgenv().HealthSkill = 25
-getgenv().AimBotSkill = true
-getgenv().SkillZ = true
-getgenv().SkillX = true
-getgenv().SkillC = true
-getgenv().SkillV = true
-getgenv().SkillF = false
-getgenv().FarmTool = {"Melee"}
-getgenv().TakeQuestBoss = true
-
---====================================================--
---  HELPERS
---====================================================--
-function FireRemote(name, ...)
-	local CommF = ReplicatedStorage:WaitForChild("Remotes", 9e9):WaitForChild("CommF_", 9e9)
-	return CommF:InvokeServer(name, ...)
-end
-
-function GetEnemies(list)
-	if type(list) == "string" then list = {list} end
-	for _, npc in pairs(Enemies:GetChildren()) do
-		if table.find(list, npc.Name) and npc:FindFirstChild("HumanoidRootPart") then
-			local hum = npc:FindFirstChildOfClass("Humanoid")
-			if hum and hum.Health > 0 then return npc end
-		end
-	end
-end
-
-function VerifyNPC(name)
-	return Enemies:FindFirstChild(name) ~= nil
-end
-
-function VerifyTool(name)
-	for _, v in pairs(Player.Backpack:GetChildren()) do
-		if v.Name == name then return true end
-	end
-	local char = Player.Character
-	if char then
-		for _, v in pairs(char:GetChildren()) do
-			if v.Name == name then return true end
-		end
-	end
-	return false
-end
-
-function VerifyToolTip(name)
-	local char = Player.Character
-	if not char then return false end
-	local tool = char:FindFirstChildOfClass("Tool")
-	return tool and tool.Name == name
-end
-
-function GetToolLevel(name)
-	for _, v in pairs(Player.Backpack:GetChildren()) do
-		if v.Name == name and v:FindFirstChild("Level") then return v.Level.Value end
-	end
-	local char = Player.Character
-	if char then
-		for _, v in pairs(char:GetChildren()) do
-			if v.Name == name and v:FindFirstChild("Level") then return v.Level.Value end
-		end
-	end
-	return 0
-end
-
-function Get_Fruit(name)
-	return name:gsub(" Fruit", ""):gsub("Fruit", "")
-end
-
-function EquipToolName(name)
-	for _, v in pairs(Player.Backpack:GetChildren()) do
-		if v.Name == name then
-			Player.Character.Humanoid:EquipTool(v)
-			return true
-		end
-	end
-end
-
-function EquipTool()
-	local tools = getgenv().FarmTool or {"Melee"}
-	for _, t in pairs(tools) do
-		if VerifyTool(t) then
-			if EquipToolName(t) then return end
-		end
-	end
-	-- fallback: any tool
-	for _, v in pairs(Player.Backpack:GetChildren()) do
-		if v:IsA("Tool") then
-			Player.Character.Humanoid:EquipTool(v)
-			return
-		end
-	end
-end
-
-function PlayerTP(cf)
-	local char = Player.Character
-	if not char then return end
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if hrp then hrp.CFrame = cf end
-end
-
-function PlayerClick()
-	local char = Player.Character
-	if not char then return end
-	local tool = char:FindFirstChildOfClass("Tool")
-	if tool and tool:FindFirstChild("Activation") then
-		tool:Activate()
-	end
-end
-
-function KeyboardPress(key)
-	local keys = {Z = Enum.KeyCode.Z, X = Enum.KeyCode.X, C = Enum.KeyCode.C, V = Enum.KeyCode.V, F = Enum.KeyCode.F}
-	if keys[key] then
-		UserInputService:OnKeyDown(keys[key])
-	end
-end
-
-function ActiveHaki()
-	if getgenv().AutoHaki then
-		pcall(function() FireRemote("ActivateHaki") end)
-	end
-end
-
-function BringNPC(npc, bringAll)
-	if not npc or not npc:FindFirstChild("HumanoidRootPart") then return end
-	local hrp = npc.HumanoidRootPart
-	hrp.CFrame = Player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 0, 5)
-	hrp.Anchored = false
-end
-
-function AttackDistance()
-	task.spawn(function()
-		while getgenv().AttackDistance do
-			task.wait(0.1)
-			local char = Player.Character
-			if char then
-				local tool = char:FindFirstChildOfClass("Tool")
-				if tool then
-					for _, v in pairs(tool:GetDescendants()) do
-						if v:IsA("BasePart") then v.CanCollide = false end
-					end
-				end
-			end
-		end
-	end)
-end
-
-function ServerHop()
-	for _, v in pairs(game:GetService("HttpService"):JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")).data) do
-		if v.playing < v.maxPlayers and v.id ~= game.JobId then
-			game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, v.id, Player)
-			break
-		end
-	end
-end
-
-function Configure(kind)
-	if kind == "Fruit" then return getgenv().TeleportingToFruit end
-	return false
-end
-
-function FruitFind()
-	for _, v in pairs(Map:GetChildren()) do
-		if v:IsA("Tool") or v.Name:find("Fruit") then return v end
-	end
-	for _, v in pairs(Workspace:GetChildren()) do
-		if v:IsA("Tool") or v.Name:find("Fruit") then return v end
-	end
-end
-
-function AimBotPart(npc)
-	if not npc or not npc:FindFirstChild("HumanoidRootPart") then return end
-	Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, npc.HumanoidRootPart.Position)
-end
-
-function TweenNPCSpawn(cframes, npcName)
-	for _, cf in pairs(cframes) do
-		PlayerTP(cf)
-		task.wait(0.5)
-		if Enemies:FindFirstChild(npcName) then break end
-	end
-end
-
-function KillAura()
-	for _, npc in pairs(Enemies:GetChildren()) do
-		if npc:FindFirstChild("HumanoidRootPart") then
-			local hum = npc:FindFirstChildOfClass("Humanoid")
-			if hum and hum.Health > 0 then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end
-end
-
-function AutoKillAura()
-	task.spawn(function()
-		while getgenv().AutoKillAura do task.wait()
-			KillAura()
-		end
-	end)
-end
-
---====================================================--
---  FARM FUNCTIONS
---====================================================--
-local QuestList = {
-	-- Sea 1
-	{"Bandit", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Monkey", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Pirate", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Brute", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Gorilla", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"T-Rex", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Dinosaur", "Jungle Pirate", CFrame.new(-1614, 37, 146)},
-	{"Desert Bandit", "Desert Bandit", CFrame.new(1298, 87, -1344)},
-	{"Desert Officer", "Desert Bandit", CFrame.new(1298, 87, -1344)},
-	{"Snow Bandit", "Snow Bandit", CFrame.new(1298, 87, -1344)},
-	{"Snowman", "Snow Bandit", CFrame.new(1298, 87, -1344)},
-	{"Chief Snowman", "Snow Bandit", CFrame.new(1298, 87, -1344)},
-	{"Pirate Millionaire", "Pirate Millionaire", CFrame.new(-1535, 7, -3014)},
-	{"Swan Pirate", "Pirate Millionaire", CFrame.new(-1535, 7, -3014)},
-	{"Pirate Captain", "Pirate Millionaire", CFrame.new(-1535, 7, -3014)},
-	-- Sea 2 / 3 fallback: nearest enemy
+local CONFIG = {
+    Name      = "MiHub",
+    ToggleKey = Enum.KeyCode.RightControl,
+    Accent    = Color3.fromRGB(255, 60, 60),
+    Bg        = Color3.fromRGB(45, 45, 45),
+    BgDark    = Color3.fromRGB(32, 32, 32),
+    Text      = Color3.fromRGB(230, 230, 230),
+    Font      = Enum.Font.GothamSemibold,
+    W         = 640,
+    H         = 360,
 }
 
-function AutoFarm_Level()
-	task.spawn(function()
-		while getgenv().AutoFarm_Level do
-			task.wait()
-			local nearest, dist = nil, math.huge
-			for _, npc in pairs(Enemies:GetChildren()) do
-				if npc:FindFirstChild("HumanoidRootPart") then
-					local hum = npc:FindFirstChildOfClass("Humanoid")
-					local pp = Player.Character and Player.Character.PrimaryPart
-					if hum and hum.Health > 0 and pp then
-						local d = (pp.Position - npc.HumanoidRootPart.Position).Magnitude
-						if d < dist then dist, nearest = d, npc end
-					end
-				end
-			end
-			if nearest then
-				PlayerTP(nearest.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			else
-				task.wait(1)
-			end
-		end
-	end)
+local Players      = game:GetService("Players")
+local UIS          = game:GetService("UserInputService")
+local Tween        = game:GetService("TweenService")
+local RunService   = game:GetService("RunService")
+local CoreGui      = game:GetService("CoreGui")
+local Replicated   = game:GetService("ReplicatedStorage")
+local Workspace    = game:GetService("Workspace")
+local HttpService  = game:GetService("HttpService")
+local Teleport     = game:GetService("TeleportService")
+local StarterGui   = game:GetService("StarterGui")
+local LP           = Players.LocalPlayer
+
+local F = {}                 -- flags locales: un flag por toggle
+local Hub = {}
+local CommF = Replicated:WaitForChild("Remotes"):WaitForChild("CommF_")
+
+local SEA = (game.PlaceId == 2753915549 and 1)
+    or (game.PlaceId == 4442272183 and 2)
+    or (game.PlaceId == 7449423635 and 3) or 1
+
+local function Call(...) return pcall(CommF.InvokeServer, CommF, ...) end
+local function Fire(...) pcall(CommF.FireServer, CommF, ...) end
+local function Level() return LP.Data and LP.Data:FindFirstChild("Level") and LP.Data.Level.Value or 0 end
+
+-- ------------------------- UI base -------------------------
+pcall(function()
+    local old = CoreGui:FindFirstChild(CONFIG.Name)
+    if old then old:Destroy() end
+end)
+
+local function New(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in next, props do if k ~= "Parent" then o[k] = v end end
+    o.Parent = parent
+    return o
 end
 
-function AutoFarmNearest()
-	task.spawn(function()
-		while getgenv().AutoFarmNearest do
-			task.wait()
-			local nearest, dist = nil, math.huge
-			for _, npc in pairs(Enemies:GetChildren()) do
-				if npc:FindFirstChild("HumanoidRootPart") then
-					local hum = npc:FindFirstChildOfClass("Humanoid")
-					local pp = Player.Character and Player.Character.PrimaryPart
-					if hum and hum.Health > 0 and pp then
-						local d = (pp.Position - npc.HumanoidRootPart.Position).Magnitude
-						if d < dist then dist, nearest = d, npc end
-					end
-				end
-			end
-			if nearest then
-				PlayerTP(nearest.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+local function Corner(p, r) return New("UICorner", { CornerRadius = UDim.new(0, r or 6) }, p) end
+
+local function Notify(title, text)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", { Title = title, Text = text, Duration = 3 })
+    end)
+end
+Hub.Notify = Notify
+
+local Gui = New("ScreenGui", {
+    Name = CONFIG.Name, Parent = CoreGui,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ResetOnSpawn = false,
+}, CoreGui)
+
+local Main = New("Frame", {
+    Name = "Main", Parent = Gui, ClipsDescendants = true,
+    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+    Size = UDim2.new(0, CONFIG.W, 0, CONFIG.H),
+    BackgroundColor3 = CONFIG.Bg, BorderSizePixel = 0,
+}, Gui)
+Corner(Main, 8)
+
+local Top = New("Frame", {
+    Name = "Top", Parent = Main, Size = UDim2.new(1, 0, 0, 30),
+    BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+}, Main)
+
+New("TextLabel", {
+    Parent = Top, BackgroundTransparency = 1,
+    Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(0, 200, 1, 0),
+    Font = CONFIG.Font, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left,
+    Text = CONFIG.Name .. " · Sea " .. SEA, TextColor3 = CONFIG.Accent,
+}, Top)
+
+-- drag
+local function Drag(handle, target)
+    local dragging, start, origin
+    handle.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1
+        or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, start, origin = true, i.Position, target.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement
+        or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - start
+            Tween:Create(target, TweenInfo.new(0.12),
+                { Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X,
+                                       origin.Y.Scale, origin.Y.Offset + d.Y) }):Play()
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1
+        or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    end)
+end
+Drag(Top, Main)
+
+local visible = true
+UIS.InputBegan:Connect(function(i, gp)
+    if gp or i.KeyCode ~= CONFIG.ToggleKey then return end
+    visible = not visible
+    Main.Visible = visible
+end)
+
+-- tabs
+local TabBar = New("ScrollingFrame", {
+    Parent = Main, Position = UDim2.new(0, 8, 0, 38),
+    Size = UDim2.new(0, 140, 1, -46), BackgroundTransparency = 1,
+    ScrollBarThickness = 0, CanvasSize = UDim2.new(0, 0, 0, 0),
+}, Main)
+local TabList = New("UIListLayout", {
+    Parent = TabBar, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6),
+}, TabBar)
+
+local PageHolder = New("Frame", {
+    Parent = Main, Position = UDim2.new(0, 156, 0, 38),
+    Size = UDim2.new(1, -164, 1, -46), BackgroundTransparency = 1,
+}, Main)
+
+local pages = {}
+RunService.Heartbeat:Connect(function()
+    TabBar.CanvasSize = UDim2.new(0, 0, 0, TabList.AbsoluteContentSize.Y + 10)
+end)
+
+function Hub.Tab(name)
+    local btn = New("TextButton", {
+        Parent = TabBar, Size = UDim2.new(1, 0, 0, 28),
+        BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+        Font = CONFIG.Font, TextSize = 13, Text = name,
+        TextColor3 = CONFIG.Text, AutoButtonColor = false,
+    }, TabBar)
+    Corner(btn, 5)
+
+    local page = New("ScrollingFrame", {
+        Parent = PageHolder, Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1, ScrollBarThickness = 0,
+        CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false,
+    }, PageHolder)
+    local layout = New("UIListLayout", {
+        Parent = page, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6),
+    }, page)
+    New("UIPadding", { Parent = page, PaddingTop = UDim.new(0, 2) }, page)
+    RunService.Heartbeat:Connect(function()
+        page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
+    end)
+
+    local api = {}
+    pages[#pages + 1] = { btn = btn, page = page }
+
+    btn.MouseButton1Click:Connect(function()
+        for _, p in next, pages do
+            p.page.Visible = false
+            Tween:Create(p.btn, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.BgDark }):Play()
+        end
+        page.Visible = true
+        Tween:Create(btn, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.Accent }):Play()
+    end)
+
+    function api.Separator(text)
+        New("TextLabel", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
+            Font = CONFIG.Font, TextSize = 12, Text = text,
+            TextColor3 = CONFIG.Accent, TextXAlignment = Enum.TextXAlignment.Left,
+        }, page)
+    end
+
+    function api.Label(text)
+        local l = New("TextLabel", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
+            Font = CONFIG.Font, TextSize = 12, Text = text,
+            TextColor3 = CONFIG.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        }, page)
+        return function(s) l.Text = s end
+    end
+
+    function api.Button(text, cb)
+        local b = New("TextButton", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
+            BackgroundColor3 = CONFIG.BgDark, Font = CONFIG.Font, TextSize = 13,
+            Text = text, TextColor3 = CONFIG.Text, AutoButtonColor = false,
+        }, page)
+        Corner(b, 5)
+        b.MouseEnter:Connect(function()
+            Tween:Create(b, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.Accent }):Play()
+        end)
+        b.MouseLeave:Connect(function()
+            Tween:Create(b, TweenInfo.new(0.15), { BackgroundColor3 = CONFIG.BgDark }):Play()
+        end)
+        b.MouseButton1Click:Connect(function() pcall(cb) end)
+    end
+
+    function api.Toggle(text, default, cb)
+        local state = default and true or false
+        local row = New("TextButton", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
+            BackgroundColor3 = CONFIG.BgDark, Text = "", AutoButtonColor = false,
+        }, page)
+        Corner(row, 5)
+        New("TextLabel", {
+            Parent = row, BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 0),
+            Size = UDim2.new(1, -50, 1, 0), Font = CONFIG.Font, TextSize = 13,
+            Text = text, TextColor3 = CONFIG.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        }, row)
+        local dot = New("Frame", {
+            Parent = row, AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0, 30, 0, 14),
+            BackgroundColor3 = Color3.fromRGB(70, 70, 70), BorderSizePixel = 0,
+        }, row)
+        Corner(dot, 7)
+        local knob = New("Frame", {
+            Parent = dot, Position = UDim2.new(0, 2, 0, 2),
+            Size = UDim2.new(0, 10, 0, 10),
+            BackgroundColor3 = Color3.fromRGB(220, 220, 220), BorderSizePixel = 0,
+        }, dot)
+        Corner(knob, 5)
+
+        local function paint(on)
+            Tween:Create(dot, TweenInfo.new(0.15), { BackgroundColor3 = on and CONFIG.Accent or Color3.fromRGB(70, 70, 70) }):Play()
+            knob:TweenPosition(on and UDim2.new(1, -12, 0, 2) or UDim2.new(0, 2, 0, 2), "Out", "Quad", 0.15, true)
+        end
+
+        row.MouseButton1Click:Connect(function()
+            state = not state
+            paint(state)
+            pcall(cb, state)
+        end)
+        paint(state)
+        if state then pcall(cb, true) end
+    end
+
+    function api.Slider(text, min, max, default, cb)
+        local row = New("Frame", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 40),
+            BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+        }, page)
+        Corner(row, 5)
+        local val = default
+        local lbl = New("TextLabel", {
+            Parent = row, BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 2),
+            Size = UDim2.new(1, -20, 0, 16), Font = CONFIG.Font, TextSize = 12,
+            Text = text .. ": " .. tostring(val), TextColor3 = CONFIG.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, row)
+        local bar = New("Frame", {
+            Parent = row, Position = UDim2.new(0, 10, 0, 24),
+            Size = UDim2.new(1, -20, 0, 6),
+            BackgroundColor3 = Color3.fromRGB(70, 70, 70), BorderSizePixel = 0,
+        }, row)
+        Corner(bar, 3)
+        local fill = New("Frame", {
+            Parent = bar, Size = UDim2.new((val - min) / (max - min), 0, 1, 0),
+            BackgroundColor3 = CONFIG.Accent, BorderSizePixel = 0,
+        }, bar)
+        Corner(fill, 3)
+
+        local held = false
+        local function set(x)
+            local pct = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+            val = math.floor(min + (max - min) * pct + 0.5)
+            fill.Size = UDim2.new(pct, 0, 1, 0)
+            lbl.Text = text .. ": " .. tostring(val)
+            pcall(cb, val)
+        end
+        bar.InputBegan:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1 then held = true; set(i.Position.X) end
+        end)
+        UIS.InputChanged:Connect(function(i)
+            if held and i.UserInputType == Enum.UserInputType.MouseMovement then set(i.Position.X) end
+        end)
+        UIS.InputEnded:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1 then held = false end
+        end)
+        pcall(cb, val)
+    end
+
+    function api.Dropdown(text, options, cb)
+        local open = false
+        local box = New("Frame", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 28), ClipsDescendants = true,
+            BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+        }, page)
+        Corner(box, 5)
+        local title = New("TextButton", {
+            Parent = box, Size = UDim2.new(1, 0, 0, 28), BorderSizePixel = 0,
+            BackgroundColor3 = CONFIG.BgDark, Font = CONFIG.Font, TextSize = 13,
+            Text = text, TextColor3 = CONFIG.Text, TextXAlignment = Enum.TextXAlignment.Left,
+            AutoButtonColor = false,
+        }, box)
+        New("UIPadding", { Parent = title, PaddingLeft = UDim.new(0, 10) }, title)
+
+        local scroll = New("ScrollingFrame", {
+            Parent = box, Position = UDim2.new(0, 0, 0, 28),
+            Size = UDim2.new(1, 0, 0, 90), BackgroundTransparency = 1,
+            ScrollBarThickness = 0, CanvasSize = UDim2.new(0, 0, 0, 0),
+        }, box)
+        local lay = New("UIListLayout", {
+            Parent = scroll, SortOrder = Enum.SortOrder.LayoutOrder,
+        }, scroll)
+
+        local api2 = {}
+        local function add(opt)
+            local o = New("TextButton", {
+                Parent = scroll, Size = UDim2.new(1, 0, 0, 22), BorderSizePixel = 0,
+                BackgroundColor3 = CONFIG.Bg, Font = CONFIG.Font, TextSize = 12,
+                Text = tostring(opt), TextColor3 = CONFIG.Text, AutoButtonColor = false,
+            }, scroll)
+            o.MouseButton1Click:Connect(function()
+                title.Text = text .. ": " .. tostring(opt)
+                open = false
+                box.Size = UDim2.new(1, 0, 0, 28)
+                pcall(cb, opt)
+            end)
+        end
+        function api2.Add(o) add(o) scroll.CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y) end
+        function api2.Clear()
+            for _, c in next, scroll:GetChildren() do
+                if c:IsA("TextButton") then c:Destroy() end
+            end
+        end
+        for _, o in next, options do add(o) end
+
+        title.MouseButton1Click:Connect(function()
+            open = not open
+            box.Size = open and UDim2.new(1, 0, 0, 118) or UDim2.new(1, 0, 0, 28)
+        end)
+        return api2
+    end
+
+    function api.Textbox(text, cb)
+        local box = New("Frame", {
+            Parent = page, Size = UDim2.new(1, 0, 0, 28),
+            BackgroundColor3 = CONFIG.BgDark, BorderSizePixel = 0,
+        }, page)
+        Corner(box, 5)
+        New("TextLabel", {
+            Parent = box, BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 0),
+            Size = UDim2.new(0.5, 0, 1, 0), Font = CONFIG.Font, TextSize = 12,
+            Text = text, TextColor3 = CONFIG.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        }, box)
+        local tb = New("TextBox", {
+            Parent = box, Position = UDim2.new(0.55, 0, 0, 3),
+            Size = UDim2.new(0.4, 0, 0, 22), BackgroundColor3 = CONFIG.Bg,
+            Font = CONFIG.Font, TextSize = 12, Text = "",
+            TextColor3 = CONFIG.Text, PlaceholderText = "...",
+            ClearTextOnFocus = true, BorderSizePixel = 0,
+        }, box)
+        Corner(tb, 4)
+        tb.FocusLost:Connect(function() pcall(cb, tb.Text) end)
+    end
+
+    return api
 end
 
-function AutoFarmSea()
-	task.spawn(function()
-		while getgenv().AutoFarmSea do
-			task.wait()
-			AutoFarmNearest()
-			task.wait(1)
-		end
-	end)
+-- ------------------------- helpers de juego -------------------------
+local function Char() return LP.Character end
+local function HRP() local c = Char() return c and c:FindFirstChild("HumanoidRootPart") end
+local function Hum() local c = Char() return c and c:FindFirstChildOfClass("Humanoid") end
+local function Alive()
+    local h, hrp = Hum(), HRP()
+    return h and hrp and h.Health > 0
 end
 
-function BuyNewBoat()
-	pcall(function() FireRemote("BuyBoat", 1) end)
+function Hub.TP(pos, speed)
+    local hrp = HRP()
+    if not hrp or not pos then return end
+    local d = (pos.Position - hrp.Position).Magnitude
+    local t = Tween:Create(hrp, TweenInfo.new(d / (speed or 300), Enum.EasingStyle.Linear), { CFrame = pos })
+    t:Play()
+    if d < 60 then t:Cancel(); hrp.CFrame = pos end
 end
 
-function AutoKitsuneIsland()
-	task.spawn(function()
-		while getgenv().AutoKitsuneIsland do task.wait()
-			if Map:FindFirstChild("KitsuneIsland") then
-				PlayerTP(Map.KitsuneIsland.WorldPivot.p + Vector3.new(0, 10, 0))
-			end
-		end
-	end)
+function Hub.Equip(name)
+    local char, pack = Char(), LP.Backpack
+    if char and char:FindFirstChild(name) then return end
+    local tool = pack and pack:FindFirstChild(name)
+    if tool and char then pcall(function() char.Humanoid:EquipTool(tool) end) end
 end
 
-function AutoFarmBone()
-	task.spawn(function()
-		while getgenv().AutoFarmBone do task.wait()
-			local npc = GetEnemies({"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy", "Water Fighter"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+function Hub.Haki()
+    local char = Char()
+    if char and not char:FindFirstChild("HasBuso") then Call("Buso") end
 end
 
-function AutoSoulReaper()
-	task.spawn(function()
-		while getgenv().AutoSoulReaper do task.wait()
-			local npc = GetEnemies({"Soul Reaper"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+function Hub.Hop()
+    local ok, res = pcall(function()
+        return game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId
+            .. "/servers/Public?sortOrder=Asc&limit=100")
+    end)
+    if not ok then return end
+    local ok2, data = pcall(function() return HttpService:JSONDecode(res).data end)
+    if not ok2 then return end
+    for _, s in next, data do
+        if s.playing < s.maxPlayers then
+            pcall(function() Teleport:TeleportToPlaceInstance(game.PlaceId, s.id, LP) end)
+            return
+        end
+    end
 end
 
-function AutoFarmEctoplasm()
-	task.spawn(function()
-		while getgenv().AutoFarmEctoplasm do task.wait()
-			local npc = GetEnemies({"Zombie", "Living Zombie", "Demonic Soul"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+function Hub.Enemies()
+    local e = Workspace:FindFirstChild("Enemies")
+    return e and e:GetChildren() or {}
 end
 
-function AutoPiratesSea()
-	task.spawn(function()
-		while getgenv().AutoPiratesSea do task.wait()
-			local npc = GetEnemies({"Pirate", "Brute", "Desert Bandit"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+function Hub.FindMob(name)
+    for _, m in next, Hub.Enemies() do
+        if m.Name == name and m:FindFirstChild("HumanoidRootPart")
+        and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health > 0 then
+            return m
+        end
+    end
 end
 
-function AutoFactory()
-	task.spawn(function()
-		while getgenv().AutoFactory do task.wait()
-			local npc = GetEnemies({"Factory Staff", "Pirate"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
+function Hub.BringMob(mob, dist)
+    local hrp = HRP()
+    if not mob or not hrp then return end
+    local mhrp = mob:FindFirstChild("HumanoidRootPart")
+    if not mhrp then return end
+    local ok, h = pcall(function() return mob.Humanoid end)
+    if ok and h then h.AutoRotate = false end
+    mhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, dist or -4)
 end
 
-function AutoChestTween()
-	task.spawn(function()
-		while getgenv().AutoChestTween do task.wait()
-			for _, v in pairs(Workspace:GetDescendants()) do
-				if v.Name == "Chest" and v:IsA("BasePart") then
-					PlayerTP(v.CFrame + Vector3.new(0, 5, 0))
-					task.wait(0.5)
-				end
-			end
-		end
-	end)
+function Hub.FastAttack(mob, speed)
+    local hrp, hum = HRP(), Hum()
+    if not hrp or not hum or hum.Health <= 0 then return end
+    local tool = hrp.Parent and hrp.Parent:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    local mhrp = mob:FindFirstChild("HumanoidRootPart")
+    if not mhrp then return end
+    local ok, hr = pcall(function() return mob.Humanoid end)
+    if ok and hr then hr.AutoRotate = false end
+    if mhrp:FindFirstChild("BodyGyro") then mhrp.BodyGyro.Enabled = false end
+    hrp.CFrame = mhrp.CFrame * CFrame.new(0, 0, 2)
+    local ok2, act = pcall(function() return tool:FindFirstChildOfClass("Activation") end)
+    if ok2 and act and act:FindFirstChild("Hit") then
+        for _ = 1, speed or 5 do
+            pcall(function() act.Hit:FireServer(mhrp) end)
+        end
+    end
 end
 
-function AutoChestBypass()
-	task.spawn(function()
-		while getgenv().AutoChestBypass do task.wait()
-			for _, v in pairs(Workspace:GetDescendants()) do
-				if v.Name == "Chest" and v:IsA("BasePart") then
-					v.CFrame = Player.Character.PrimaryPart.CFrame + Vector3.new(0, 5, 0)
-					task.wait(0.5)
-				end
-			end
-		end
-	end)
+local function Attack(mob)
+    local hrp = HRP()
+    if not hrp or not mob then return end
+    local mhrp = mob:FindFirstChild("HumanoidRootPart")
+    if not mhrp then return end
+    local tool = hrp.Parent and hrp.Parent:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    local ok, act = pcall(function() return tool:FindFirstChildOfClass("Activation") end)
+    if ok and act and act:FindFirstChild("Hit") then
+        pcall(function() act.Hit:FireServer(mhrp) end)
+    elseif fireclickdetector then
+        local cd = mhrp:FindFirstChildOfClass("ClickDetector")
+        if cd then pcall(function() fireclickdetector(cd) end) end
+    end
 end
 
-function AutoFarmBossSelected()
-	task.spawn(function()
-		while getgenv().AutoFarmBossSelected do task.wait()
-			local npc = GetEnemies({getgenv().BossSelected})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
-end
-
-function KillAllBosses()
-	task.spawn(function()
-		while getgenv().KillAllBosses do task.wait()
-			for _, npc in pairs(Enemies:GetChildren()) do
-				if npc:FindFirstChild("HumanoidRootPart") then
-					local hum = npc:FindFirstChildOfClass("Humanoid")
-					if hum and hum.Health > 0 and npc.Name:find("Boss") then
-						PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-					end
-				end
-			end
-		end
-	end)
-end
-
-function AutoFarmMaterial()
-	task.spawn(function()
-		while getgenv().AutoFarmMaterial do task.wait()
-			-- teleport to nearest enemy while farming (materials come from kills)
-			local npc = GetEnemies({"Pirate", "Brute", "Desert Bandit", "Snow Bandit"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
-end
-
-function AutoFarmMastery()
-	task.spawn(function()
-		while getgenv().AutoFarmMastery do task.wait()
-			local npc = GetEnemies({"Pirate", "Brute", "Desert Bandit"})
-			if npc then
-				PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-				pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-			end
-		end
-	end)
-end
-
--- Quests (stubs con loop real de farm nearest)
-local function MakeQuestFarm(flag)
-	return function()
-		task.spawn(function()
-			while getgenv()[flag] do task.wait()
-				local npc = GetEnemies({"Pirate", "Brute", "Desert Bandit", "Snow Bandit"})
-				if npc then
-					PlayerTP(npc.HumanoidRootPart.CFrame + getgenv().FarmPos)
-					pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-				end
-			end
-		end)
-	end
-end
-
-AutoSecondSea = MakeQuestFarm("AutoSecondSea")
-AutoThirdSea = MakeQuestFarm("AutoThirdSea")
-AutoUnlockSaber = MakeQuestFarm("AutoUnlockSaber")
-AutoEnelBossPole = MakeQuestFarm("AutoEnelBossPole")
-AutoSawBoss = MakeQuestFarm("AutoSawBoss")
-AutoKillDonSwan = MakeQuestFarm("AutoKillDonSwan")
-AutoBartiloQuest = MakeQuestFarm("AutoBartiloQuest")
-AutoRengoku = MakeQuestFarm("AutoRengoku")
-AutoRaceV2 = MakeQuestFarm("AutoRaceV2")
-AutoCursedCaptain = MakeQuestFarm("AutoCursedCaptain")
-AutoDarkbeard = MakeQuestFarm("AutoDarkbeard")
-AutoKillLawBoss = MakeQuestFarm("AutoKillLawBoss")
-AutoEliteHunter = MakeQuestFarm("AutoEliteHunter")
-AutoCakePrince = MakeQuestFarm("AutoCakePrince")
-AutoDoughKing = MakeQuestFarm("AutoDoughKing")
-AutoRipIndra = MakeQuestFarm("AutoRipIndra")
-AutoMusketeerHat = MakeQuestFarm("AutoMusketeerHat")
-AutoRainbowHaki = MakeQuestFarm("AutoRainbowHaki")
-
-function GetButton()
-	for _, v in pairs(Workspace:GetDescendants()) do
-		if v.Name == "Button" and v:IsA("BasePart") then return v end
-	end
-end
-
-function QuestVisible()
-	return true
-end
-
-function VerifyQuest(name)
-	return VerifyNPC(name)
-end
-
-function EliteBossVerify() return true end
-
---====================================================--
---  NOVA HUB LIBRARY (RedzLibV5)
---====================================================--
---====================================================--
---  NOVA LIB (RedzLibV5 incrustada)
---====================================================--
-local MarketplaceService = game:GetService("MarketplaceService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
-
-local Player = Players.LocalPlayer
-local PlayerMouse = Player:GetMouse()
-
-local CoreGui = (gethui and gethui()) or game:GetService("CoreGui");
-
-local redzlib = {
-	Themes = {
-		Darker = {
-			["Color Hub 1"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(25, 25, 25)),
-				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(32.5, 32.5, 32.5)),
-				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(25, 25, 25))
-			}),
-			["Color Hub 2"] = Color3.fromRGB(30, 30, 30),
-			["Color Stroke"] = Color3.fromRGB(40, 40, 40),
-			["Color Theme"] = Color3.fromRGB(88, 101, 242),
-			["Color Text"] = Color3.fromRGB(243, 243, 243),
-			["Color Dark Text"] = Color3.fromRGB(180, 180, 180)
-		},
-		Dark = {
-			["Color Hub 1"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(40, 40, 40)),
-				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(47.5, 47.5, 47.5)),
-				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(40, 40, 40))
-			}),
-			["Color Hub 2"] = Color3.fromRGB(45, 45, 45),
-			["Color Stroke"] = Color3.fromRGB(65, 65, 65),
-			["Color Theme"] = Color3.fromRGB(65, 150, 255),
-			["Color Text"] = Color3.fromRGB(245, 245, 245),
-			["Color Dark Text"] = Color3.fromRGB(190, 190, 190)
-		},
-		Purple = {
-			["Color Hub 1"] = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(27.5, 25, 30)),
-				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(32.5, 32.5, 32.5)),
-				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(27.5, 25, 30))
-			}),
-			["Color Hub 2"] = Color3.fromRGB(30, 30, 30),
-			["Color Stroke"] = Color3.fromRGB(40, 40, 40),
-			["Color Theme"] = Color3.fromRGB(150, 0, 255),
-			["Color Text"] = Color3.fromRGB(240, 240, 240),
-			["Color Dark Text"] = Color3.fromRGB(180, 180, 180)
-		}
-	},
-	Info = {
-		Version = "1.1.0"
-	},
-	Save = {
-		UISize = {550, 380},
-		TabSize = 160,
-		Theme = "Darker"
-	},
-	Settings = {},
-	Connection = {},
-	Instances = {},
-	Elements = {},
-	Options = {},
-	Flags = {},
-	Tabs = {},
-	Icons = (function()
-	  -- This file was @generated by Tarmac. It is not intended for manual editing.
-		return {
-			["accessibility"] = "rbxassetid://10709751939",
-			["activity"] = "rbxassetid://10709752035",
-			["airvent"] = "rbxassetid://10709752131",
-			["airplay"] = "rbxassetid://10709752254",
-			["alarmcheck"] = "rbxassetid://10709752405",
-			["alarmclock"] = "rbxassetid://10709752630",
-			["alarmclockoff"] = "rbxassetid://10709752508",
-			["alarmminus"] = "rbxassetid://10709752732",
-			["alarmplus"] = "rbxassetid://10709752825",
-			["album"] = "rbxassetid://10709752906",
-			["alertcircle"] = "rbxassetid://10709752996",
-			["alertoctagon"] = "rbxassetid://10709753064",
-			["alerttriangle"] = "rbxassetid://10709753149",
-			["aligncenter"] = "rbxassetid://10709753570",
-			["aligncenterhorizontal"] = "rbxassetid://10709753272",
-			["aligncentervertical"] = "rbxassetid://10709753421",
-			["alignendhorizontal"] = "rbxassetid://10709753692",
-			["alignendvertical"] = "rbxassetid://10709753808",
-			["alignhorizontaldistributecenter"] = "rbxassetid://10747779791",
-			["alignhorizontaldistributeend"] = "rbxassetid://10747784534",
-			["alignhorizontaldistributestart"] = "rbxassetid://10709754118",
-			["alignhorizontaljustifycenter"] = "rbxassetid://10709754204",
-			["alignhorizontaljustifyend"] = "rbxassetid://10709754317",
-			["alignhorizontaljustifystart"] = "rbxassetid://10709754436",
-			["alignhorizontalspacearound"] = "rbxassetid://10709754590",
-			["alignhorizontalspacebetween"] = "rbxassetid://10709754749",
-			["alignjustify"] = "rbxassetid://10709759610",
-			["alignleft"] = "rbxassetid://10709759764",
-			["alignright"] = "rbxassetid://10709759895",
-			["alignstarthorizontal"] = "rbxassetid://10709760051",
-			["alignstartvertical"] = "rbxassetid://10709760244",
-			["alignverticaldistributecenter"] = "rbxassetid://10709760351",
-			["alignverticaldistributeend"] = "rbxassetid://10709760434",
-			["alignverticaldistributestart"] = "rbxassetid://10709760612",
-			["alignverticaljustifycenter"] = "rbxassetid://10709760814",
-			["alignverticaljustifyend"] = "rbxassetid://10709761003",
-			["alignverticaljustifystart"] = "rbxassetid://10709761176",
-			["alignverticalspacearound"] = "rbxassetid://10709761324",
-			["alignverticalspacebetween"] = "rbxassetid://10709761434",
-			["anchor"] = "rbxassetid://10709761530",
-			["angry"] = "rbxassetid://10709761629",
-			["annoyed"] = "rbxassetid://10709761722",
-			["aperture"] = "rbxassetid://10709761813",
-			["apple"] = "rbxassetid://10709761889",
-			["archive"] = "rbxassetid://10709762233",
-			["archiverestore"] = "rbxassetid://10709762058",
-			["armchair"] = "rbxassetid://10709762327",
-			["arrowbigdown"] = "rbxassetid://10747796644",
-			["arrowbigleft"] = "rbxassetid://10709762574",
-			["arrowbigright"] = "rbxassetid://10709762727",
-			["arrowbigup"] = "rbxassetid://10709762879",
-			["arrowdown"] = "rbxassetid://10709767827",
-			["arrowdowncircle"] = "rbxassetid://10709763034",
-			["arrowdownleft"] = "rbxassetid://10709767656",
-			["arrowdownright"] = "rbxassetid://10709767750",
-			["arrowleft"] = "rbxassetid://10709768114",
-			["arrowleftcircle"] = "rbxassetid://10709767936",
-			["arrowleftright"] = "rbxassetid://10709768019",
-			["arrowright"] = "rbxassetid://10709768347",
-			["arrowrightcircle"] = "rbxassetid://10709768226",
-			["arrowup"] = "rbxassetid://10709768939",
-			["arrowupcircle"] = "rbxassetid://10709768432",
-			["arrowupdown"] = "rbxassetid://10709768538",
-			["arrowupleft"] = "rbxassetid://10709768661",
-			["arrowupright"] = "rbxassetid://10709768787",
-			["asterisk"] = "rbxassetid://10709769095",
-			["atsign"] = "rbxassetid://10709769286",
-			["award"] = "rbxassetid://10709769406",
-			["axe"] = "rbxassetid://10709769508",
-			["axis3d"] = "rbxassetid://10709769598",
-			["baby"] = "rbxassetid://10709769732",
-			["backpack"] = "rbxassetid://10709769841",
-			["baggageclaim"] = "rbxassetid://10709769935",
-			["banana"] = "rbxassetid://10709770005",
-			["banknote"] = "rbxassetid://10709770178",
-			["barchart"] = "rbxassetid://10709773755",
-			["barchart2"] = "rbxassetid://10709770317",
-			["barchart3"] = "rbxassetid://10709770431",
-			["barchart4"] = "rbxassetid://10709770560",
-			["barcharthorizontal"] = "rbxassetid://10709773669",
-			["barcode"] = "rbxassetid://10747360675",
-			["baseline"] = "rbxassetid://10709773863",
-			["bath"] = "rbxassetid://10709773963",
-			["battery"] = "rbxassetid://10709774640",
-			["batterycharging"] = "rbxassetid://10709774068",
-			["batteryfull"] = "rbxassetid://10709774206",
-			["batterylow"] = "rbxassetid://10709774370",
-			["batterymedium"] = "rbxassetid://10709774513",
-			["beaker"] = "rbxassetid://10709774756",
-			["bed"] = "rbxassetid://10709775036",
-			["beddouble"] = "rbxassetid://10709774864",
-			["bedsingle"] = "rbxassetid://10709774968",
-			["beer"] = "rbxassetid://10709775167",
-			["bell"] = "rbxassetid://10709775704",
-			["bellminus"] = "rbxassetid://10709775241",
-			["belloff"] = "rbxassetid://10709775320",
-			["bellplus"] = "rbxassetid://10709775448",
-			["bellring"] = "rbxassetid://10709775560",
-			["bike"] = "rbxassetid://10709775894",
-			["binary"] = "rbxassetid://10709776050",
-			["bitcoin"] = "rbxassetid://10709776126",
-			["bluetooth"] = "rbxassetid://10709776655",
-			["bluetoothconnected"] = "rbxassetid://10709776240",
-			["bluetoothoff"] = "rbxassetid://10709776344",
-			["bluetoothsearching"] = "rbxassetid://10709776501",
-			["bold"] = "rbxassetid://10747813908",
-			["bomb"] = "rbxassetid://10709781460",
-			["bone"] = "rbxassetid://10709781605",
-			["book"] = "rbxassetid://10709781824",
-			["bookopen"] = "rbxassetid://10709781717",
-			["bookmark"] = "rbxassetid://10709782154",
-			["bookmarkminus"] = "rbxassetid://10709781919",
-			["bookmarkplus"] = "rbxassetid://10709782044",
-			["bot"] = "rbxassetid://10709782230",
-			["box"] = "rbxassetid://10709782497",
-			["boxselect"] = "rbxassetid://10709782342",
-			["boxes"] = "rbxassetid://10709782582",
-			["briefcase"] = "rbxassetid://10709782662",
-			["brush"] = "rbxassetid://10709782758",
-			["bug"] = "rbxassetid://10709782845",
-			["building"] = "rbxassetid://10709783051",
-			["building2"] = "rbxassetid://10709782939",
-			["bus"] = "rbxassetid://10709783137",
-			["cake"] = "rbxassetid://10709783217",
-			["calculator"] = "rbxassetid://10709783311",
-			["calendar"] = "rbxassetid://10709789505",
-			["calendarcheck"] = "rbxassetid://10709783474",
-			["calendarcheck2"] = "rbxassetid://10709783392",
-			["calendarclock"] = "rbxassetid://10709783577",
-			["calendardays"] = "rbxassetid://10709783673",
-			["calendarheart"] = "rbxassetid://10709783835",
-			["calendarminus"] = "rbxassetid://10709783959",
-			["calendaroff"] = "rbxassetid://10709788784",
-			["calendarplus"] = "rbxassetid://10709788937",
-			["calendarrange"] = "rbxassetid://10709789053",
-			["calendarsearch"] = "rbxassetid://10709789200",
-			["calendarx"] = "rbxassetid://10709789407",
-			["calendarx2"] = "rbxassetid://10709789329",
-			["camera"] = "rbxassetid://10709789686",
-			["cameraoff"] = "rbxassetid://10747822677",
-			["car"] = "rbxassetid://10709789810",
-			["carrot"] = "rbxassetid://10709789960",
-			["cast"] = "rbxassetid://10709790097",
-			["charge"] = "rbxassetid://10709790202",
-			["check"] = "rbxassetid://10709790644",
-			["checkcircle"] = "rbxassetid://10709790387",
-			["checkcircle2"] = "rbxassetid://10709790298",
-			["checksquare"] = "rbxassetid://10709790537",
-			["chefhat"] = "rbxassetid://10709790757",
-			["cherry"] = "rbxassetid://10709790875",
-			["chevrondown"] = "rbxassetid://10709790948",
-			["chevronfirst"] = "rbxassetid://10709791015",
-			["chevronlast"] = "rbxassetid://10709791130",
-			["chevronleft"] = "rbxassetid://10709791281",
-			["chevronright"] = "rbxassetid://10709791437",
-			["chevronup"] = "rbxassetid://10709791523",
-			["chevronsdown"] = "rbxassetid://10709796864",
-			["chevronsdownup"] = "rbxassetid://10709791632",
-			["chevronsleft"] = "rbxassetid://10709797151",
-			["chevronsleftright"] = "rbxassetid://10709797006",
-			["chevronsright"] = "rbxassetid://10709797382",
-			["chevronsrightleft"] = "rbxassetid://10709797274",
-			["chevronsup"] = "rbxassetid://10709797622",
-			["chevronsupdown"] = "rbxassetid://10709797508",
-			["chrome"] = "rbxassetid://10709797725",
-			["circle"] = "rbxassetid://10709798174",
-			["circledot"] = "rbxassetid://10709797837",
-			["circleellipsis"] = "rbxassetid://10709797985",
-			["circleslashed"] = "rbxassetid://10709798100",
-			["citrus"] = "rbxassetid://10709798276",
-			["clapperboard"] = "rbxassetid://10709798350",
-			["clipboard"] = "rbxassetid://10709799288",
-			["clipboardcheck"] = "rbxassetid://10709798443",
-			["clipboardcopy"] = "rbxassetid://10709798574",
-			["clipboardedit"] = "rbxassetid://10709798682",
-			["clipboardlist"] = "rbxassetid://10709798792",
-			["clipboardsignature"] = "rbxassetid://10709798890",
-			["clipboardtype"] = "rbxassetid://10709798999",
-			["clipboardx"] = "rbxassetid://10709799124",
-			["clock"] = "rbxassetid://10709805144",
-			["clock1"] = "rbxassetid://10709799535",
-			["clock10"] = "rbxassetid://10709799718",
-			["clock11"] = "rbxassetid://10709799818",
-			["clock12"] = "rbxassetid://10709799962",
-			["clock2"] = "rbxassetid://10709803876",
-			["clock3"] = "rbxassetid://10709803989",
-			["clock4"] = "rbxassetid://10709804164",
-			["clock5"] = "rbxassetid://10709804291",
-			["clock6"] = "rbxassetid://10709804435",
-			["clock7"] = "rbxassetid://10709804599",
-			["clock8"] = "rbxassetid://10709804784",
-			["clock9"] = "rbxassetid://10709804996",
-			["cloud"] = "rbxassetid://10709806740",
-			["cloudcog"] = "rbxassetid://10709805262",
-			["clouddrizzle"] = "rbxassetid://10709805371",
-			["cloudfog"] = "rbxassetid://10709805477",
-			["cloudhail"] = "rbxassetid://10709805596",
-			["cloudlightning"] = "rbxassetid://10709805727",
-			["cloudmoon"] = "rbxassetid://10709805942",
-			["cloudmoonrain"] = "rbxassetid://10709805838",
-			["cloudoff"] = "rbxassetid://10709806060",
-			["cloudrain"] = "rbxassetid://10709806277",
-			["cloudrainwind"] = "rbxassetid://10709806166",
-			["cloudsnow"] = "rbxassetid://10709806374",
-			["cloudsun"] = "rbxassetid://10709806631",
-			["cloudsunrain"] = "rbxassetid://10709806475",
-			["cloudy"] = "rbxassetid://10709806859",
-			["clover"] = "rbxassetid://10709806995",
-			["code"] = "rbxassetid://10709810463",
-			["code2"] = "rbxassetid://10709807111",
-			["codepen"] = "rbxassetid://10709810534",
-			["codesandbox"] = "rbxassetid://10709810676",
-			["coffee"] = "rbxassetid://10709810814",
-			["cog"] = "rbxassetid://10709810948",
-			["coins"] = "rbxassetid://10709811110",
-			["columns"] = "rbxassetid://10709811261",
-			["command"] = "rbxassetid://10709811365",
-			["compass"] = "rbxassetid://10709811445",
-			["component"] = "rbxassetid://10709811595",
-			["conciergebell"] = "rbxassetid://10709811706",
-			["connection"] = "rbxassetid://10747361219",
-			["contact"] = "rbxassetid://10709811834",
-			["contrast"] = "rbxassetid://10709811939",
-			["cookie"] = "rbxassetid://10709812067",
-			["copy"] = "rbxassetid://10709812159",
-			["copyleft"] = "rbxassetid://10709812251",
-			["copyright"] = "rbxassetid://10709812311",
-			["cornerdownleft"] = "rbxassetid://10709812396",
-			["cornerdownright"] = "rbxassetid://10709812485",
-			["cornerleftdown"] = "rbxassetid://10709812632",
-			["cornerleftup"] = "rbxassetid://10709812784",
-			["cornerrightdown"] = "rbxassetid://10709812939",
-			["cornerrightup"] = "rbxassetid://10709813094",
-			["cornerupleft"] = "rbxassetid://10709813185",
-			["cornerupright"] = "rbxassetid://10709813281",
-			["cpu"] = "rbxassetid://10709813383",
-			["croissant"] = "rbxassetid://10709818125",
-			["crop"] = "rbxassetid://10709818245",
-			["cross"] = "rbxassetid://10709818399",
-			["crosshair"] = "rbxassetid://10709818534",
-			["crown"] = "rbxassetid://10709818626",
-			["cupsoda"] = "rbxassetid://10709818763",
-			["curlybraces"] = "rbxassetid://10709818847",
-			["currency"] = "rbxassetid://10709818931",
-			["database"] = "rbxassetid://10709818996",
-			["delete"] = "rbxassetid://10709819059",
-			["diamond"] = "rbxassetid://10709819149",
-			["dice1"] = "rbxassetid://10709819266",
-			["dice2"] = "rbxassetid://10709819361",
-			["dice3"] = "rbxassetid://10709819508",
-			["dice4"] = "rbxassetid://10709819670",
-			["dice5"] = "rbxassetid://10709819801",
-			["dice6"] = "rbxassetid://10709819896",
-			["dices"] = "rbxassetid://10723343321",
-			["diff"] = "rbxassetid://10723343416",
-			["disc"] = "rbxassetid://10723343537",
-			["divide"] = "rbxassetid://10723343805",
-			["dividecircle"] = "rbxassetid://10723343636",
-			["dividesquare"] = "rbxassetid://10723343737",
-			["dollarsign"] = "rbxassetid://10723343958",
-			["download"] = "rbxassetid://10723344270",
-			["downloadcloud"] = "rbxassetid://10723344088",
-			["droplet"] = "rbxassetid://10723344432",
-			["droplets"] = "rbxassetid://10734883356",
-			["drumstick"] = "rbxassetid://10723344737",
-			["edit"] = "rbxassetid://10734883598",
-			["edit2"] = "rbxassetid://10723344885",
-			["edit3"] = "rbxassetid://10723345088",
-			["egg"] = "rbxassetid://10723345518",
-			["eggfried"] = "rbxassetid://10723345347",
-			["electricity"] = "rbxassetid://10723345749",
-			["electricityoff"] = "rbxassetid://10723345643",
-			["equal"] = "rbxassetid://10723345990",
-			["equalnot"] = "rbxassetid://10723345866",
-			["eraser"] = "rbxassetid://10723346158",
-			["euro"] = "rbxassetid://10723346372",
-			["expand"] = "rbxassetid://10723346553",
-			["externallink"] = "rbxassetid://10723346684",
-			["eye"] = "rbxassetid://10723346959",
-			["eyeoff"] = "rbxassetid://10723346871",
-			["factory"] = "rbxassetid://10723347051",
-			["fan"] = "rbxassetid://10723354359",
-			["fastforward"] = "rbxassetid://10723354521",
-			["feather"] = "rbxassetid://10723354671",
-			["figma"] = "rbxassetid://10723354801",
-			["file"] = "rbxassetid://10723374641",
-			["filearchive"] = "rbxassetid://10723354921",
-			["fileaudio"] = "rbxassetid://10723355148",
-			["fileaudio2"] = "rbxassetid://10723355026",
-			["fileaxis3d"] = "rbxassetid://10723355272",
-			["filebadge"] = "rbxassetid://10723355622",
-			["filebadge2"] = "rbxassetid://10723355451",
-			["filebarchart"] = "rbxassetid://10723355887",
-			["filebarchart2"] = "rbxassetid://10723355746",
-			["filebox"] = "rbxassetid://10723355989",
-			["filecheck"] = "rbxassetid://10723356210",
-			["filecheck2"] = "rbxassetid://10723356100",
-			["fileclock"] = "rbxassetid://10723356329",
-			["filecode"] = "rbxassetid://10723356507",
-			["filecog"] = "rbxassetid://10723356830",
-			["filecog2"] = "rbxassetid://10723356676",
-			["filediff"] = "rbxassetid://10723357039",
-			["filedigit"] = "rbxassetid://10723357151",
-			["filedown"] = "rbxassetid://10723357322",
-			["fileedit"] = "rbxassetid://10723357495",
-			["fileheart"] = "rbxassetid://10723357637",
-			["fileimage"] = "rbxassetid://10723357790",
-			["fileinput"] = "rbxassetid://10723357933",
-			["filejson"] = "rbxassetid://10723364435",
-			["filejson2"] = "rbxassetid://10723364361",
-			["filekey"] = "rbxassetid://10723364605",
-			["filekey2"] = "rbxassetid://10723364515",
-			["filelinechart"] = "rbxassetid://10723364725",
-			["filelock"] = "rbxassetid://10723364957",
-			["filelock2"] = "rbxassetid://10723364861",
-			["fileminus"] = "rbxassetid://10723365254",
-			["fileminus2"] = "rbxassetid://10723365086",
-			["fileoutput"] = "rbxassetid://10723365457",
-			["filepiechart"] = "rbxassetid://10723365598",
-			["fileplus"] = "rbxassetid://10723365877",
-			["fileplus2"] = "rbxassetid://10723365766",
-			["filequestion"] = "rbxassetid://10723365987",
-			["filescan"] = "rbxassetid://10723366167",
-			["filesearch"] = "rbxassetid://10723366550",
-			["filesearch2"] = "rbxassetid://10723366340",
-			["filesignature"] = "rbxassetid://10723366741",
-			["filespreadsheet"] = "rbxassetid://10723366962",
-			["filesymlink"] = "rbxassetid://10723367098",
-			["fileterminal"] = "rbxassetid://10723367244",
-			["filetext"] = "rbxassetid://10723367380",
-			["filetype"] = "rbxassetid://10723367606",
-			["filetype2"] = "rbxassetid://10723367509",
-			["fileup"] = "rbxassetid://10723367734",
-			["filevideo"] = "rbxassetid://10723373884",
-			["filevideo2"] = "rbxassetid://10723367834",
-			["filevolume"] = "rbxassetid://10723374172",
-			["filevolume2"] = "rbxassetid://10723374030",
-			["filewarning"] = "rbxassetid://10723374276",
-			["filex"] = "rbxassetid://10723374544",
-			["filex2"] = "rbxassetid://10723374378",
-			["files"] = "rbxassetid://10723374759",
-			["film"] = "rbxassetid://10723374981",
-			["filter"] = "rbxassetid://10723375128",
-			["fingerprint"] = "rbxassetid://10723375250",
-			["flag"] = "rbxassetid://10723375890",
-			["flagoff"] = "rbxassetid://10723375443",
-			["flagtriangleleft"] = "rbxassetid://10723375608",
-			["flagtriangleright"] = "rbxassetid://10723375727",
-			["flame"] = "rbxassetid://10723376114",
-			["flashlight"] = "rbxassetid://10723376471",
-			["flashlightoff"] = "rbxassetid://10723376365",
-			["flaskconical"] = "rbxassetid://10734883986",
-			["flaskround"] = "rbxassetid://10723376614",
-			["fliphorizontal"] = "rbxassetid://10723376884",
-			["fliphorizontal2"] = "rbxassetid://10723376745",
-			["flipvertical"] = "rbxassetid://10723377138",
-			["flipvertical2"] = "rbxassetid://10723377026",
-			["flower"] = "rbxassetid://10747830374",
-			["flower2"] = "rbxassetid://10723377305",
-			["focus"] = "rbxassetid://10723377537",
-			["folder"] = "rbxassetid://10723387563",
-			["folderarchive"] = "rbxassetid://10723384478",
-			["foldercheck"] = "rbxassetid://10723384605",
-			["folderclock"] = "rbxassetid://10723384731",
-			["folderclosed"] = "rbxassetid://10723384893",
-			["foldercog"] = "rbxassetid://10723385213",
-			["foldercog2"] = "rbxassetid://10723385036",
-			["folderdown"] = "rbxassetid://10723385338",
-			["folderedit"] = "rbxassetid://10723385445",
-			["folderheart"] = "rbxassetid://10723385545",
-			["folderinput"] = "rbxassetid://10723385721",
-			["folderkey"] = "rbxassetid://10723385848",
-			["folderlock"] = "rbxassetid://10723386005",
-			["folderminus"] = "rbxassetid://10723386127",
-			["folderopen"] = "rbxassetid://10723386277",
-			["folderoutput"] = "rbxassetid://10723386386",
-			["folderplus"] = "rbxassetid://10723386531",
-			["foldersearch"] = "rbxassetid://10723386787",
-			["foldersearch2"] = "rbxassetid://10723386674",
-			["foldersymlink"] = "rbxassetid://10723386930",
-			["foldertree"] = "rbxassetid://10723387085",
-			["folderup"] = "rbxassetid://10723387265",
-			["folderx"] = "rbxassetid://10723387448",
-			["folders"] = "rbxassetid://10723387721",
-			["forminput"] = "rbxassetid://10723387841",
-			["forward"] = "rbxassetid://10723388016",
-			["frame"] = "rbxassetid://10723394389",
-			["framer"] = "rbxassetid://10723394565",
-			["frown"] = "rbxassetid://10723394681",
-			["fuel"] = "rbxassetid://10723394846",
-			["functionsquare"] = "rbxassetid://10723395041",
-			["gamepad"] = "rbxassetid://10723395457",
-			["gamepad2"] = "rbxassetid://10723395215",
-			["gauge"] = "rbxassetid://10723395708",
-			["gavel"] = "rbxassetid://10723395896",
-			["gem"] = "rbxassetid://10723396000",
-			["ghost"] = "rbxassetid://10723396107",
-			["gift"] = "rbxassetid://10723396402",
-			["giftcard"] = "rbxassetid://10723396225",
-			["gitbranch"] = "rbxassetid://10723396676",
-			["gitbranchplus"] = "rbxassetid://10723396542",
-			["gitcommit"] = "rbxassetid://10723396812",
-			["gitcompare"] = "rbxassetid://10723396954",
-			["gitfork"] = "rbxassetid://10723397049",
-			["gitmerge"] = "rbxassetid://10723397165",
-			["gitpullrequest"] = "rbxassetid://10723397431",
-			["gitpullrequestclosed"] = "rbxassetid://10723397268",
-			["gitpullrequestdraft"] = "rbxassetid://10734884302",
-			["glass"] = "rbxassetid://10723397788",
-			["glass2"] = "rbxassetid://10723397529",
-			["glasswater"] = "rbxassetid://10723397678",
-			["glasses"] = "rbxassetid://10723397895",
-			["globe"] = "rbxassetid://10723404337",
-			["globe2"] = "rbxassetid://10723398002",
-			["grab"] = "rbxassetid://10723404472",
-			["graduationcap"] = "rbxassetid://10723404691",
-			["grape"] = "rbxassetid://10723404822",
-			["grid"] = "rbxassetid://10723404936",
-			["griphorizontal"] = "rbxassetid://10723405089",
-			["gripvertical"] = "rbxassetid://10723405236",
-			["hammer"] = "rbxassetid://10723405360",
-			["hand"] = "rbxassetid://10723405649",
-			["handmetal"] = "rbxassetid://10723405508",
-			["harddrive"] = "rbxassetid://10723405749",
-			["hardhat"] = "rbxassetid://10723405859",
-			["hash"] = "rbxassetid://10723405975",
-			["haze"] = "rbxassetid://10723406078",
-			["headphones"] = "rbxassetid://10723406165",
-			["heart"] = "rbxassetid://10723406885",
-			["heartcrack"] = "rbxassetid://10723406299",
-			["hearthandshake"] = "rbxassetid://10723406480",
-			["heartoff"] = "rbxassetid://10723406662",
-			["heartpulse"] = "rbxassetid://10723406795",
-			["helpcircle"] = "rbxassetid://10723406988",
-			["hexagon"] = "rbxassetid://10723407092",
-			["highlighter"] = "rbxassetid://10723407192",
-			["history"] = "rbxassetid://10723407335",
-			["home"] = "rbxassetid://10723407389",
-			["hourglass"] = "rbxassetid://10723407498",
-			["icecream"] = "rbxassetid://10723414308",
-			["image"] = "rbxassetid://10723415040",
-			["imageminus"] = "rbxassetid://10723414487",
-			["imageoff"] = "rbxassetid://10723414677",
-			["imageplus"] = "rbxassetid://10723414827",
-			["import"] = "rbxassetid://10723415205",
-			["inbox"] = "rbxassetid://10723415335",
-			["indent"] = "rbxassetid://10723415494",
-			["indianrupee"] = "rbxassetid://10723415642",
-			["infinity"] = "rbxassetid://10723415766",
-			["info"] = "rbxassetid://10723415903",
-			["inspect"] = "rbxassetid://10723416057",
-			["italic"] = "rbxassetid://10723416195",
-			["japaneseyen"] = "rbxassetid://10723416363",
-			["joystick"] = "rbxassetid://10723416527",
-			["key"] = "rbxassetid://10723416652",
-			["keyboard"] = "rbxassetid://10723416765",
-			["lamp"] = "rbxassetid://10723417513",
-			["lampceiling"] = "rbxassetid://10723416922",
-			["lampdesk"] = "rbxassetid://10723417016",
-			["lampfloor"] = "rbxassetid://10723417131",
-			["lampwalldown"] = "rbxassetid://10723417240",
-			["lampwallup"] = "rbxassetid://10723417356",
-			["landmark"] = "rbxassetid://10723417608",
-			["languages"] = "rbxassetid://10723417703",
-			["laptop"] = "rbxassetid://10723423881",
-			["laptop2"] = "rbxassetid://10723417797",
-			["lasso"] = "rbxassetid://10723424235",
-			["lassoselect"] = "rbxassetid://10723424058",
-			["laugh"] = "rbxassetid://10723424372",
-			["layers"] = "rbxassetid://10723424505",
-			["layout"] = "rbxassetid://10723425376",
-			["layoutdashboard"] = "rbxassetid://10723424646",
-			["layoutgrid"] = "rbxassetid://10723424838",
-			["layoutlist"] = "rbxassetid://10723424963",
-			["layouttemplate"] = "rbxassetid://10723425187",
-			["leaf"] = "rbxassetid://10723425539",
-			["library"] = "rbxassetid://10723425615",
-			["lifebuoy"] = "rbxassetid://10723425685",
-			["lightbulb"] = "rbxassetid://10723425852",
-			["lightbulboff"] = "rbxassetid://10723425762",
-			["linechart"] = "rbxassetid://10723426393",
-			["link"] = "rbxassetid://10723426722",
-			["link2"] = "rbxassetid://10723426595",
-			["link2off"] = "rbxassetid://10723426513",
-			["list"] = "rbxassetid://10723433811",
-			["listchecks"] = "rbxassetid://10734884548",
-			["listend"] = "rbxassetid://10723426886",
-			["listminus"] = "rbxassetid://10723426986",
-			["listmusic"] = "rbxassetid://10723427081",
-			["listordered"] = "rbxassetid://10723427199",
-			["listplus"] = "rbxassetid://10723427334",
-			["liststart"] = "rbxassetid://10723427494",
-			["listvideo"] = "rbxassetid://10723427619",
-			["listx"] = "rbxassetid://10723433655",
-			["loader"] = "rbxassetid://10723434070",
-			["loader2"] = "rbxassetid://10723433935",
-			["locate"] = "rbxassetid://10723434557",
-			["locatefixed"] = "rbxassetid://10723434236",
-			["locateoff"] = "rbxassetid://10723434379",
-			["lock"] = "rbxassetid://10723434711",
-			["login"] = "rbxassetid://10723434830",
-			["logout"] = "rbxassetid://10723434906",
-			["luggage"] = "rbxassetid://10723434993",
-			["magnet"] = "rbxassetid://10723435069",
-			["mail"] = "rbxassetid://10734885430",
-			["mailcheck"] = "rbxassetid://10723435182",
-			["mailminus"] = "rbxassetid://10723435261",
-			["mailopen"] = "rbxassetid://10723435342",
-			["mailplus"] = "rbxassetid://10723435443",
-			["mailquestion"] = "rbxassetid://10723435515",
-			["mailsearch"] = "rbxassetid://10734884739",
-			["mailwarning"] = "rbxassetid://10734885015",
-			["mailx"] = "rbxassetid://10734885247",
-			["mails"] = "rbxassetid://10734885614",
-			["map"] = "rbxassetid://10734886202",
-			["mappin"] = "rbxassetid://10734886004",
-			["mappinoff"] = "rbxassetid://10734885803",
-			["maximize"] = "rbxassetid://10734886735",
-			["maximize2"] = "rbxassetid://10734886496",
-			["medal"] = "rbxassetid://10734887072",
-			["megaphone"] = "rbxassetid://10734887454",
-			["megaphoneoff"] = "rbxassetid://10734887311",
-			["meh"] = "rbxassetid://10734887603",
-			["menu"] = "rbxassetid://10734887784",
-			["messagecircle"] = "rbxassetid://10734888000",
-			["messagesquare"] = "rbxassetid://10734888228",
-			["mic"] = "rbxassetid://10734888864",
-			["mic2"] = "rbxassetid://10734888430",
-			["micoff"] = "rbxassetid://10734888646",
-			["microscope"] = "rbxassetid://10734889106",
-			["microwave"] = "rbxassetid://10734895076",
-			["milestone"] = "rbxassetid://10734895310",
-			["minimize"] = "rbxassetid://10734895698",
-			["minimize2"] = "rbxassetid://10734895530",
-			["minus"] = "rbxassetid://10734896206",
-			["minuscircle"] = "rbxassetid://10734895856",
-			["minussquare"] = "rbxassetid://10734896029",
-			["monitor"] = "rbxassetid://10734896881",
-			["monitoroff"] = "rbxassetid://10734896360",
-			["monitorspeaker"] = "rbxassetid://10734896512",
-			["moon"] = "rbxassetid://10734897102",
-			["morehorizontal"] = "rbxassetid://10734897250",
-			["morevertical"] = "rbxassetid://10734897387",
-			["mountain"] = "rbxassetid://10734897956",
-			["mountainsnow"] = "rbxassetid://10734897665",
-			["mouse"] = "rbxassetid://10734898592",
-			["mousepointer"] = "rbxassetid://10734898476",
-			["mousepointer2"] = "rbxassetid://10734898194",
-			["mousepointerclick"] = "rbxassetid://10734898355",
-			["move"] = "rbxassetid://10734900011",
-			["move3d"] = "rbxassetid://10734898756",
-			["movediagonal"] = "rbxassetid://10734899164",
-			["movediagonal2"] = "rbxassetid://10734898934",
-			["movehorizontal"] = "rbxassetid://10734899414",
-			["movevertical"] = "rbxassetid://10734899821",
-			["music"] = "rbxassetid://10734905958",
-			["music2"] = "rbxassetid://10734900215",
-			["music3"] = "rbxassetid://10734905665",
-			["music4"] = "rbxassetid://10734905823",
-			["navigation"] = "rbxassetid://10734906744",
-			["navigation2"] = "rbxassetid://10734906332",
-			["navigation2off"] = "rbxassetid://10734906144",
-			["navigationoff"] = "rbxassetid://10734906580",
-			["network"] = "rbxassetid://10734906975",
-			["newspaper"] = "rbxassetid://10734907168",
-			["octagon"] = "rbxassetid://10734907361",
-			["option"] = "rbxassetid://10734907649",
-			["outdent"] = "rbxassetid://10734907933",
-			["package"] = "rbxassetid://10734909540",
-			["package2"] = "rbxassetid://10734908151",
-			["packagecheck"] = "rbxassetid://10734908384",
-			["packageminus"] = "rbxassetid://10734908626",
-			["packageopen"] = "rbxassetid://10734908793",
-			["packageplus"] = "rbxassetid://10734909016",
-			["packagesearch"] = "rbxassetid://10734909196",
-			["packagex"] = "rbxassetid://10734909375",
-			["paintbucket"] = "rbxassetid://10734909847",
-			["paintbrush"] = "rbxassetid://10734910187",
-			["paintbrush2"] = "rbxassetid://10734910030",
-			["palette"] = "rbxassetid://10734910430",
-			["palmtree"] = "rbxassetid://10734910680",
-			["paperclip"] = "rbxassetid://10734910927",
-			["partypopper"] = "rbxassetid://10734918735",
-			["pause"] = "rbxassetid://10734919336",
-			["pausecircle"] = "rbxassetid://10735024209",
-			["pauseoctagon"] = "rbxassetid://10734919143",
-			["pentool"] = "rbxassetid://10734919503",
-			["pencil"] = "rbxassetid://10734919691",
-			["percent"] = "rbxassetid://10734919919",
-			["personstanding"] = "rbxassetid://10734920149",
-			["phone"] = "rbxassetid://10734921524",
-			["phonecall"] = "rbxassetid://10734920305",
-			["phoneforwarded"] = "rbxassetid://10734920508",
-			["phoneincoming"] = "rbxassetid://10734920694",
-			["phonemissed"] = "rbxassetid://10734920845",
-			["phoneoff"] = "rbxassetid://10734921077",
-			["phoneoutgoing"] = "rbxassetid://10734921288",
-			["piechart"] = "rbxassetid://10734921727",
-			["piggybank"] = "rbxassetid://10734921935",
-			["pin"] = "rbxassetid://10734922324",
-			["pinoff"] = "rbxassetid://10734922180",
-			["pipette"] = "rbxassetid://10734922497",
-			["pizza"] = "rbxassetid://10734922774",
-			["plane"] = "rbxassetid://10734922971",
-			["play"] = "rbxassetid://10734923549",
-			["playcircle"] = "rbxassetid://10734923214",
-			["plus"] = "rbxassetid://10734924532",
-			["pluscircle"] = "rbxassetid://10734923868",
-			["plussquare"] = "rbxassetid://10734924219",
-			["podcast"] = "rbxassetid://10734929553",
-			["pointer"] = "rbxassetid://10734929723",
-			["poundsterling"] = "rbxassetid://10734929981",
-			["power"] = "rbxassetid://10734930466",
-			["poweroff"] = "rbxassetid://10734930257",
-			["printer"] = "rbxassetid://10734930632",
-			["puzzle"] = "rbxassetid://10734930886",
-			["quote"] = "rbxassetid://10734931234",
-			["radio"] = "rbxassetid://10734931596",
-			["radioreceiver"] = "rbxassetid://10734931402",
-			["rectanglehorizontal"] = "rbxassetid://10734931777",
-			["rectanglevertical"] = "rbxassetid://10734932081",
-			["recycle"] = "rbxassetid://10734932295",
-			["redo"] = "rbxassetid://10734932822",
-			["redo2"] = "rbxassetid://10734932586",
-			["refreshccw"] = "rbxassetid://10734933056",
-			["refreshcw"] = "rbxassetid://10734933222",
-			["refrigerator"] = "rbxassetid://10734933465",
-			["regex"] = "rbxassetid://10734933655",
-			["repeat"] = "rbxassetid://10734933966",
-			["repeat1"] = "rbxassetid://10734933826",
-			["reply"] = "rbxassetid://10734934252",
-			["replyall"] = "rbxassetid://10734934132",
-			["rewind"] = "rbxassetid://10734934347",
-			["rocket"] = "rbxassetid://10734934585",
-			["rockingchair"] = "rbxassetid://10734939942",
-			["rotate3d"] = "rbxassetid://10734940107",
-			["rotateccw"] = "rbxassetid://10734940376",
-			["rotatecw"] = "rbxassetid://10734940654",
-			["rss"] = "rbxassetid://10734940825",
-			["ruler"] = "rbxassetid://10734941018",
-			["russianruble"] = "rbxassetid://10734941199",
-			["sailboat"] = "rbxassetid://10734941354",
-			["save"] = "rbxassetid://10734941499",
-			["scale"] = "rbxassetid://10734941912",
-			["scale3d"] = "rbxassetid://10734941739",
-			["scaling"] = "rbxassetid://10734942072",
-			["scan"] = "rbxassetid://10734942565",
-			["scanface"] = "rbxassetid://10734942198",
-			["scanline"] = "rbxassetid://10734942351",
-			["scissors"] = "rbxassetid://10734942778",
-			["screenshare"] = "rbxassetid://10734943193",
-			["screenshareoff"] = "rbxassetid://10734942967",
-			["scroll"] = "rbxassetid://10734943448",
-			["search"] = "rbxassetid://10734943674",
-			["send"] = "rbxassetid://10734943902",
-			["separatorhorizontal"] = "rbxassetid://10734944115",
-			["separatorvertical"] = "rbxassetid://10734944326",
-			["server"] = "rbxassetid://10734949856",
-			["servercog"] = "rbxassetid://10734944444",
-			["servercrash"] = "rbxassetid://10734944554",
-			["serveroff"] = "rbxassetid://10734944668",
-			["settings"] = "rbxassetid://10734950309",
-			["settings2"] = "rbxassetid://10734950020",
-			["share"] = "rbxassetid://10734950813",
-			["share2"] = "rbxassetid://10734950553",
-			["sheet"] = "rbxassetid://10734951038",
-			["shield"] = "rbxassetid://10734951847",
-			["shieldalert"] = "rbxassetid://10734951173",
-			["shieldcheck"] = "rbxassetid://10734951367",
-			["shieldclose"] = "rbxassetid://10734951535",
-			["shieldoff"] = "rbxassetid://10734951684",
-			["shirt"] = "rbxassetid://10734952036",
-			["shoppingbag"] = "rbxassetid://10734952273",
-			["shoppingcart"] = "rbxassetid://10734952479",
-			["shovel"] = "rbxassetid://10734952773",
-			["showerhead"] = "rbxassetid://10734952942",
-			["shrink"] = "rbxassetid://10734953073",
-			["shrub"] = "rbxassetid://10734953241",
-			["shuffle"] = "rbxassetid://10734953451",
-			["sidebar"] = "rbxassetid://10734954301",
-			["sidebarclose"] = "rbxassetid://10734953715",
-			["sidebaropen"] = "rbxassetid://10734954000",
-			["sigma"] = "rbxassetid://10734954538",
-			["signal"] = "rbxassetid://10734961133",
-			["signalhigh"] = "rbxassetid://10734954807",
-			["signallow"] = "rbxassetid://10734955080",
-			["signalmedium"] = "rbxassetid://10734955336",
-			["signalzero"] = "rbxassetid://10734960878",
-			["siren"] = "rbxassetid://10734961284",
-			["skipback"] = "rbxassetid://10734961526",
-			["skipforward"] = "rbxassetid://10734961809",
-			["skull"] = "rbxassetid://10734962068",
-			["slack"] = "rbxassetid://10734962339",
-			["slash"] = "rbxassetid://10734962600",
-			["slice"] = "rbxassetid://10734963024",
-			["sliders"] = "rbxassetid://10734963400",
-			["slidershorizontal"] = "rbxassetid://10734963191",
-			["smartphone"] = "rbxassetid://10734963940",
-			["smartphonecharging"] = "rbxassetid://10734963671",
-			["smile"] = "rbxassetid://10734964441",
-			["smileplus"] = "rbxassetid://10734964188",
-			["snowflake"] = "rbxassetid://10734964600",
-			["sofa"] = "rbxassetid://10734964852",
-			["sortasc"] = "rbxassetid://10734965115",
-			["sortdesc"] = "rbxassetid://10734965287",
-			["speaker"] = "rbxassetid://10734965419",
-			["sprout"] = "rbxassetid://10734965572",
-			["square"] = "rbxassetid://10734965702",
-			["star"] = "rbxassetid://10734966248",
-			["starhalf"] = "rbxassetid://10734965897",
-			["staroff"] = "rbxassetid://10734966097",
-			["stethoscope"] = "rbxassetid://10734966384",
-			["sticker"] = "rbxassetid://10734972234",
-			["stickynote"] = "rbxassetid://10734972463",
-			["stopcircle"] = "rbxassetid://10734972621",
-			["stretchhorizontal"] = "rbxassetid://10734972862",
-			["stretchvertical"] = "rbxassetid://10734973130",
-			["strikethrough"] = "rbxassetid://10734973290",
-			["subscript"] = "rbxassetid://10734973457",
-			["sun"] = "rbxassetid://10734974297",
-			["sundim"] = "rbxassetid://10734973645",
-			["sunmedium"] = "rbxassetid://10734973778",
-			["sunmoon"] = "rbxassetid://10734973999",
-			["sunsnow"] = "rbxassetid://10734974130",
-			["sunrise"] = "rbxassetid://10734974522",
-			["sunset"] = "rbxassetid://10734974689",
-			["superscript"] = "rbxassetid://10734974850",
-			["swissfranc"] = "rbxassetid://10734975024",
-			["switchcamera"] = "rbxassetid://10734975214",
-			["sword"] = "rbxassetid://10734975486",
-			["swords"] = "rbxassetid://10734975692",
-			["syringe"] = "rbxassetid://10734975932",
-			["table"] = "rbxassetid://10734976230",
-			["table2"] = "rbxassetid://10734976097",
-			["tablet"] = "rbxassetid://10734976394",
-			["tag"] = "rbxassetid://10734976528",
-			["tags"] = "rbxassetid://10734976739",
-			["target"] = "rbxassetid://10734977012",
-			["tent"] = "rbxassetid://10734981750",
-			["terminal"] = "rbxassetid://10734982144",
-			["terminalsquare"] = "rbxassetid://10734981995",
-			["textcursor"] = "rbxassetid://10734982395",
-			["textcursorinput"] = "rbxassetid://10734982297",
-			["thermometer"] = "rbxassetid://10734983134",
-			["thermometersnowflake"] = "rbxassetid://10734982571",
-			["thermometersun"] = "rbxassetid://10734982771",
-			["thumbsdown"] = "rbxassetid://10734983359",
-			["thumbsup"] = "rbxassetid://10734983629",
-			["ticket"] = "rbxassetid://10734983868",
-			["timer"] = "rbxassetid://10734984606",
-			["timeroff"] = "rbxassetid://10734984138",
-			["timerreset"] = "rbxassetid://10734984355",
-			["toggleleft"] = "rbxassetid://10734984834",
-			["toggleright"] = "rbxassetid://10734985040",
-			["tornado"] = "rbxassetid://10734985247",
-			["toybrick"] = "rbxassetid://10747361919",
-			["train"] = "rbxassetid://10747362105",
-			["trash"] = "rbxassetid://10747362393",
-			["trash2"] = "rbxassetid://10747362241",
-			["treedeciduous"] = "rbxassetid://10747362534",
-			["treepine"] = "rbxassetid://10747362748",
-			["trees"] = "rbxassetid://10747363016",
-			["trendingdown"] = "rbxassetid://10747363205",
-			["trendingup"] = "rbxassetid://10747363465",
-			["triangle"] = "rbxassetid://10747363621",
-			["trophy"] = "rbxassetid://10747363809",
-			["truck"] = "rbxassetid://10747364031",
-			["tv"] = "rbxassetid://10747364593",
-			["tv2"] = "rbxassetid://10747364302",
-			["type"] = "rbxassetid://10747364761",
-			["umbrella"] = "rbxassetid://10747364971",
-			["underline"] = "rbxassetid://10747365191",
-			["undo"] = "rbxassetid://10747365484",
-			["undo2"] = "rbxassetid://10747365359",
-			["unlink"] = "rbxassetid://10747365771",
-			["unlink2"] = "rbxassetid://10747397871",
-			["unlock"] = "rbxassetid://10747366027",
-			["upload"] = "rbxassetid://10747366434",
-			["uploadcloud"] = "rbxassetid://10747366266",
-			["usb"] = "rbxassetid://10747366606",
-			["user"] = "rbxassetid://10747373176",
-			["usercheck"] = "rbxassetid://10747371901",
-			["usercog"] = "rbxassetid://10747372167",
-			["userminus"] = "rbxassetid://10747372346",
-			["userplus"] = "rbxassetid://10747372702",
-			["userx"] = "rbxassetid://10747372992",
-			["users"] = "rbxassetid://10747373426",
-			["utensils"] = "rbxassetid://10747373821",
-			["utensilscrossed"] = "rbxassetid://10747373629",
-			["venetianmask"] = "rbxassetid://10747374003",
-			["verified"] = "rbxassetid://10747374131",
-			["vibrate"] = "rbxassetid://10747374489",
-			["vibrateoff"] = "rbxassetid://10747374269",
-			["video"] = "rbxassetid://10747374938",
-			["videooff"] = "rbxassetid://10747374721",
-			["view"] = "rbxassetid://10747375132",
-			["voicemail"] = "rbxassetid://10747375281",
-			["volume"] = "rbxassetid://10747376008",
-			["volume1"] = "rbxassetid://10747375450",
-			["volume2"] = "rbxassetid://10747375679",
-			["volumex"] = "rbxassetid://10747375880",
-			["wallet"] = "rbxassetid://10747376205",
-			["wand"] = "rbxassetid://10747376565",
-			["wand2"] = "rbxassetid://10747376349",
-			["watch"] = "rbxassetid://10747376722",
-			["waves"] = "rbxassetid://10747376931",
-			["webcam"] = "rbxassetid://10747381992",
-			["wifi"] = "rbxassetid://10747382504",
-			["wifioff"] = "rbxassetid://10747382268",
-			["wind"] = "rbxassetid://10747382750",
-			["wraptext"] = "rbxassetid://10747383065",
-			["wrench"] = "rbxassetid://10747383470",
-			["x"] = "rbxassetid://10747384394",
-			["xcircle"] = "rbxassetid://10747383819",
-			["xoctagon"] = "rbxassetid://10747384037",
-			["xsquare"] = "rbxassetid://10747384217",
-			["zoomin"] = "rbxassetid://10747384552",
-			["zoomout"] = "rbxassetid://10747384679"
-		}
-	end)()
+-- ------------------------- quests por nivel -------------------------
+-- {min, max, mob, quest, stage, cf, entrance}
+local QUESTS = {
+    -- Sea 1
+    {1,9,"Bandit","BanditQuest1",1,CFrame.new(1059.37,15.45,1550.42,0.94,0,-0.34,0,1,0,0.34,0,0.94)},
+    {10,14,"Monkey","JungleQuest",1,CFrame.new(-1598.09,35.55,153.38,0,0,1,0,1,0,-1,0,0)},
+    {15,29,"Gorilla","JungleQuest",2,CFrame.new(-1598.09,35.55,153.38,0,0,1,0,1,0,-1,0,0)},
+    {30,39,"Pirate","BuggyQuest1",1,CFrame.new(-1141.07,4.10,3831.55,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {40,59,"Brute","BuggyQuest1",2,CFrame.new(-1141.07,4.10,3831.55,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {60,74,"Desert Bandit","DesertQuest",1,CFrame.new(894.49,5.14,4392.43,0.82,0,-0.57,0,1,0,0.57,0,0.82)},
+    {75,89,"Desert Officer","DesertQuest",2,CFrame.new(894.49,5.14,4392.43,0.82,0,-0.57,0,1,0,0.57,0,0.82)},
+    {90,99,"Snow Bandit","SnowQuest",1,CFrame.new(1389.74,88.15,-1298.91,-0.34,0,0.94,0,1,0,-0.94,0,-0.34)},
+    {100,119,"Snowman","SnowQuest",2,CFrame.new(1389.74,88.15,-1298.91,-0.34,0,0.94,0,1,0,-0.94,0,-0.34)},
+    {120,149,"Chief Petty Officer","MarineQuest2",1,CFrame.new(-5039.59,27.35,4324.68,0,0,-1,0,1,0,1,0,0)},
+    {150,174,"Sky Bandit","SkyQuest",1,CFrame.new(-4839.53,716.37,-2619.44,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {175,189,"Dark Master","SkyQuest",2,CFrame.new(-4839.53,716.37,-2619.44,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {190,209,"Prisoner","PrisonerQuest",1,CFrame.new(5308.93,1.66,475.12,-0.09,0,-1.00,0,1,0,1.00,0,-0.09)},
+    {210,249,"Dangerous Prisoner","PrisonerQuest",2,CFrame.new(5308.93,1.66,475.12,-0.09,0,-1.00,0,1,0,1.00,0,-0.09)},
+    {250,274,"Toga Warrior","ColosseumQuest",1,CFrame.new(-1580.05,6.35,-2986.48,-0.52,0,-0.86,0,1,0,0.86,0,-0.52)},
+    {275,299,"Gladiator","ColosseumQuest",2,CFrame.new(-1580.05,6.35,-2986.48,-0.52,0,-0.86,0,1,0,0.86,0,-0.52)},
+    {300,324,"Military Soldier","MagmaQuest",1,CFrame.new(-5313.37,10.95,8515.29,-0.50,0,0.87,0,1,0,-0.87,0,-0.50)},
+    {325,374,"Military Spy","MagmaQuest",2,CFrame.new(-5313.37,10.95,8515.29,-0.50,0,0.87,0,1,0,-0.87,0,-0.50)},
+    {375,399,"Fishman Warrior","FishmanQuest",1,CFrame.new(61122.65,18.50,1569.40),Vector3.new(61163.85,11.68,1819.78)},
+    {400,449,"Fishman Commando","FishmanQuest",2,CFrame.new(61122.65,18.50,1569.40),Vector3.new(61163.85,11.68,1819.78)},
+    {450,474,"God's Guard","SkyExp1Quest",1,CFrame.new(-4721.89,843.87,-1949.97,1.00,0,-0.09,0,1,0,0.09,0,1.00),Vector3.new(-4607.82,872.54,-1667.56)},
+    {475,524,"Shanda","SkyExp1Quest",2,CFrame.new(-7859.10,5544.19,-381.48,-0.42,0,0.91,0,1,0,-0.91,0,-0.42),Vector3.new(-7894.62,5547.14,-380.29)},
+    {525,549,"Royal Squad","SkyExp2Quest",1,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
+    {550,624,"Royal Soldier","SkyExp2Quest",2,CFrame.new(-7906.82,5634.66,-1411.99,0,0,-1,0,1,0,1,0,0)},
+    {625,649,"Galley Pirate","FountainQuest",1,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
+    {650,math.huge,"Galley Captain","FountainQuest",2,CFrame.new(5259.82,37.35,4050.03,0.09,0,1.00,0,1,0,-1.00,0,0.09)},
+    -- Sea 2
+    {700,724,"Raider","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
+    {725,774,"Mercenary","Area1Quest",2,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
+    {775,799,"Swan Pirate","Area2Quest",1,CFrame.new(638.44,71.77,918.28,0.14,0,0.99,0,1,0,-0.99,0,0.14)},
+    {800,874,"Factory Staff","Area2Quest",2,CFrame.new(632.70,73.11,918.67,0,0,-1,0,1,0,1,0,0)},
+    {875,899,"Marine Lieutenant","MarineQuest3",1,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {900,949,"Marine Captain","MarineQuest3",2,CFrame.new(-2440.80,71.71,-3216.07,0.87,0,0.50,0,1,0,-0.50,0,0.87)},
+    {950,974,"Zombie","ZombieQuest",1,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
+    {975,999,"Vampire","ZombieQuest",2,CFrame.new(-5497.06,47.59,-795.24,-0.29,0,-0.96,0,1,0,0.96,0,-0.29)},
+    {1000,1049,"Snow Trooper","SnowMountainQuest",1,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
+    {1050,1099,"Winter Warrior","SnowMountainQuest",2,CFrame.new(609.86,400.12,-5372.26,-0.37,0,0.93,0,1,0,-0.93,0,-0.37)},
+    {1100,1124,"Lab Subordinate","IceSideQuest",1,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
+    {1125,1174,"Horned Warrior","IceSideQuest",2,CFrame.new(-6064.07,15.24,-4902.98,0.45,0,-0.89,0,1,0,0.89,0,0.45)},
+    {1175,1199,"Magma Ninja","FireSideQuest",1,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1200,1249,"Lava Pirate","FireSideQuest",2,CFrame.new(-5428.03,15.06,-5299.43,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1250,1274,"Ship Deckhand","ShipQuest1",1,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
+    {1275,1299,"Ship Engineer","ShipQuest1",2,CFrame.new(1037.80,125.09,32911.60),Vector3.new(923.21,126.98,32852.83)},
+    {1300,1324,"Ship Steward","ShipQuest2",1,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
+    {1325,1349,"Ship Officer","ShipQuest2",2,CFrame.new(968.81,125.09,33244.13),Vector3.new(923.21,126.98,32852.83)},
+    {1350,1374,"Arctic Warrior","FrostQuest",1,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93),Vector3.new(-6508.56,5000.03,-132.84)},
+    {1375,1424,"Snow Lurker","FrostQuest",2,CFrame.new(5667.66,26.80,-6486.09,-0.93,0,-0.36,0,1,0,0.36,0,-0.93)},
+    {1425,1449,"Sea Soldier","ForgottenQuest",1,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    {1450,math.huge,"Water Fighter","ForgottenQuest",2,CFrame.new(-3054.44,235.54,-10142.82,0.99,0,-0.14,0,1,0,0.14,0,0.99)},
+    -- Sea 3
+    {1500,1524,"Pirate Millionaire","PiratePortQuest",1,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {1525,1574,"Pistol Billionaire","PiratePortQuest",2,CFrame.new(-290.07,42.90,5581.59,0.97,0,-0.26,0,1,0,0.26,0,0.97)},
+    {1575,1599,"Dragon Crew Warrior","AmazonQuest",1,CFrame.new(5832.84,51.68,-1101.52,0.90,0,-0.44,0,1,0,0.44,0,0.90)},
+    {1600,1624,"Dragon Crew Archer","AmazonQuest",2,CFrame.new(5833.11,51.60,-1103.07)},
+    {1625,1649,"Female Islander","AmazonQuest2",1,CFrame.new(5446.88,601.63,749.46)},
+    {1650,1699,"Giant Islander","AmazonQuest2",2,CFrame.new(5446.88,601.63,749.46)},
+    {1700,1724,"Marine Commodore","MarineTreeIsland",1,CFrame.new(2180.54,27.82,-6741.55,-0.97,0,0.26,0,1,0,-0.26,0,-0.97)},
+    {1725,1774,"Marine Rear Admiral","MarineTreeIsland",2,CFrame.new(2179.99,28.73,-6740.06)},
+    {1775,1799,"Fishman Raider","DeepForestIsland3",1,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1800,1824,"Fishman Captain","DeepForestIsland3",2,CFrame.new(-10581.66,330.87,-8761.19,-0.88,0,0.47,0,1,0,-0.47,0,-0.88)},
+    {1825,1849,"Forest Pirate","DeepForestIsland",1,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
+    {1850,1899,"Mythological Pirate","DeepForestIsland",2,CFrame.new(-13234.04,331.49,-7625.40,0.71,0,-0.71,0,1,0,0.71,0,0.71)},
+    {1900,1924,"Jungle Pirate","DeepForestIsland2",1,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
+    {1925,1974,"Musketeer Pirate","DeepForestIsland2",2,CFrame.new(-12680.38,389.97,-9902.02,-0.09,0,1.00,0,1,0,-1.00,0,-0.09)},
+    {1975,1999,"Reborn Skeleton","HauntedQuest1",1,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
+    {2000,2024,"Living Zombie","HauntedQuest1",2,CFrame.new(-9479.22,141.22,5566.09,0,0,1,0,1,0,-1,0,0)},
+    {2025,2049,"Demonic Soul","HauntedQuest2",1,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
+    {2050,2074,"Posessed Mummy","HauntedQuest2",2,CFrame.new(-9516.99,172.02,6078.47,0,0,-1,0,1,0,1,0,0)},
+    {2075,2099,"Peanut Scout","NutsIslandQuest",1,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
+    {2100,2124,"Peanut President","NutsIslandQuest",2,CFrame.new(-2104.39,38.10,-10194.22,0,0,-1,0,1,0,1,0,0)},
+    {2125,2149,"Ice Cream Chef","IceCreamIslandQuest",1,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
+    {2150,2199,"Ice Cream Commander","IceCreamIslandQuest",2,CFrame.new(-820.65,65.82,-10965.80,0,0,-1,0,1,0,1,0,0)},
+    {2200,2224,"Cookie Crafter","CakeQuest1",1,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
+    {2225,2249,"Cake Guard","CakeQuest1",2,CFrame.new(-2021.32,37.80,-12028.73,0.96,0,0.29,0,1,0,-0.29,0,0.96)},
+    {2250,2274,"Baking Staff","CakeQuest2",1,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
+    {2275,math.huge,"Head Baker","CakeQuest2",2,CFrame.new(-1927.92,37.80,-12842.54,-0.97,0,0.25,0,1,0,-0.25,0,-0.97)},
 }
 
-local ViewportSize = workspace.CurrentCamera.ViewportSize
-local UIScale = ViewportSize.Y / 450
-
-local Settings = redzlib.Settings
-local Flags = redzlib.Flags
-
-local SetProps, SetChildren, InsertTheme, Create do
-	InsertTheme = function(Instance, Type)
-		table.insert(redzlib.Instances, {
-			Instance = Instance,
-			Type = Type
-		})
-		return Instance
-	end
-	
-	SetChildren = function(Instance, Children)
-		if Children then
-			table.foreach(Children, function(_,Child)
-				Child.Parent = Instance
-			end)
-		end
-		return Instance
-	end
-	
-	SetProps = function(Instance, Props)
-		if Props then
-			table.foreach(Props, function(prop, value)
-				Instance[prop] = value
-			end)
-		end
-		return Instance
-	end
-	
-	Create = function(...)
-		local args = {...}
-		if type(args) ~= "table" then return end
-		local new = Instance.new(args[1])
-		local Children = {}
-		
-		if type(args[2]) == "table" then
-			SetProps(new, args[2])
-			SetChildren(new, args[3])
-			Children = args[3] or {}
-		elseif typeof(args[2]) == "Instance" then
-			new.Parent = args[2]
-			SetProps(new, args[3])
-			SetChildren(new, args[4])
-			Children = args[4] or {}
-		end
-		return new
-	end
-	
-	local function Save(file)
-		if readfile and isfile and isfile(file) then
-			local decode = HttpService:JSONDecode(readfile(file))
-			
-			if type(decode) == "table" then
-				if rawget(decode, "UISize") then redzlib.Save["UISize"] = decode["UISize"] end
-				if rawget(decode, "TabSize") then redzlib.Save["TabSize"] = decode["TabSize"] end
-				if rawget(decode, "Theme") and VerifyTheme(decode["Theme"]) then redzlib.Save["Theme"] = decode["Theme"] end
-			end
-		end
-	end
-	
-	pcall(Save, "redz library V5.json")
+local function CheckQuest()
+    local lvl = Level()
+    for _, q in next, QUESTS do
+        if lvl >= q[1] and lvl <= q[2] then
+            local min = SEA == 1 and 1 or SEA == 2 and 700 or 1500
+            if lvl >= min then return q end
+        end
+    end
 end
 
-local Funcs = {} do
-	function Funcs:InsertCallback(tab, func)
-		if type(func) == "function" then
-			table.insert(tab, func)
-		end
-		return func
-	end
-	
-	function Funcs:FireCallback(tab, ...)
-		for _,v in ipairs(tab) do
-			if type(v) == "function" then
-				task.spawn(v, ...)
-			end
-		end
-	end
-	
-	function Funcs:ToggleVisible(Obj, Bool)
-		Obj.Visible = Bool ~= nil and Bool or Obj.Visible
-	end
-	
-	function Funcs:ToggleParent(Obj, Parent)
-		if Bool ~= nil then
-			Obj.Parent = Bool
-		else
-			Obj.Parent = not Obj.Parent and Parent
-		end
-	end
-	
-	function Funcs:GetConnectionFunctions(ConnectedFuncs, func)
-		local Connected = { Function = func, Connected = true }
-		
-		function Connected:Disconnect()
-			if self.Connected then
-				table.remove(ConnectedFuncs, table.find(ConnectedFuncs, self.Function))
-				self.Connected = false
-			end
-		end
-		
-		function Connected:Fire(...)
-			if self.Connected then
-				task.spawn(self.Function, ...)
-			end
-		end
-		
-		return Connected
-	end
-	
-	function Funcs:GetCallback(Configs, index)
-		local func = Configs[index] or Configs.Callback or function()end
-		
-		if type(func) == "table" then
-			return ({function(Value) func[1][func[2]] = Value end})
-		end
-		return {func}
-	end
-end
+-- ============================================================
+--  FEATURES
+-- ============================================================
+local General = Hub.Tab("General")
+local Combat  = Hub.Tab("Combat")
+local PlayersT = Hub.Tab("Players")
+local TeleportT = Hub.Tab("Teleport")
+local Misc = Hub.Tab("Misc")
+local Sea2 = SEA == 2 and Hub.Tab("Sea 2")
+local Sea3 = SEA == 3 and Hub.Tab("Sea 3")
+local Sea1 = SEA == 1 and Hub.Tab("Sea 1")
 
-local Connections, Connection = {}, redzlib.Connection do
-	local function NewConnectionList(List)
-		if type(List) ~= "table" then return end
-		
-		for _,CoName in ipairs(List) do
-			local ConnectedFuncs, Connect = {}, {}
-			Connection[CoName] = Connect
-			Connections[CoName] = ConnectedFuncs
-			Connect.Name = CoName
-			
-			function Connect:Connect(func)
-				if type(func) == "function" then
-					table.insert(ConnectedFuncs, func)
-					return Funcs:GetConnectionFunctions(ConnectedFuncs, func)
-				end
-			end
-			
-			function Connect:Once(func)
-				if type(func) == "function" then
-					local Connected;
-					
-					local _NFunc;_NFunc = function(...)
-						task.spawn(func, ...)
-						Connected:Disconnect()
-					end
-					
-					Connected = Funcs:GetConnectionFunctions(ConnectedFuncs, _NFunc)
-					return Connected
-				end
-			end
-		end
-	end
-	
-	function Connection:FireConnection(CoName, ...)
-		local Connection = type(CoName) == "string" and Connections[CoName] or Connections[CoName.Name]
-		for _,Func in pairs(Connection) do
-			task.spawn(Func, ...)
-		end
-	end
-	
-	NewConnectionList({"FlagsChanged", "ThemeChanged", "FileSaved", "ThemeChanging", "OptionAdded"})
-end
+-- General
+General:Separator("FARM")
+General:Toggle("Auto Farm", false, function(on) F.AutoFarm = on end)
+General:Toggle("Auto Quest", false, function(on) F.AutoQuest = on end)
+General:Toggle("Auto Haki", true, function(on) F.AutoHaki = on end)
+General:Toggle("Bring Mob", false, function(on) F.BringMob = on end)
+General:Slider("Bring Mob Distance", 1, 20, 4, function(v) F.BringDist = v end)
+General:Toggle("Fast Attack", false, function(on) F.FastAttack = on end)
+General:Slider("Fast Attack Speed", 1, 20, 5, function(v) F.FastSpeed = v end)
+General:Toggle("Lock Level Farm", false, function(on) F.LockLevel = on end)
+General:Slider("Lock Level", 1, 2600, 1, function(v) F.LockLv = v end)
+General:Toggle("Auto Farm Boss", false, function(on) F.AutoBoss = on end)
+General:Toggle("Auto Farm All Boss", false, function(on) F.AutoAllBoss = on end)
+General:Toggle("Auto Farm All Boss Hop", false, function(on) F.AutoAllBossHop = on end)
+General:Toggle("Auto Second Sea", false, function(on) F.AutoSecondSea = on end)
+General:Toggle("Auto Third Sea", false, function(on) F.AutoThirdSea = on end)
 
-local GetFlag, SetFlag, CheckFlag do
-	CheckFlag = function(Name)
-		return type(Name) == "string" and Flags[Name] ~= nil
-	end
-	
-	GetFlag = function(Name)
-		return type(Name) == "string" and Flags[Name]
-	end
-	
-	SetFlag = function(Flag, Value)
-		if Flag and (Value ~= Flags[Flag] or type(Value) == "table") then
-			Flags[Flag] = Value
-			Connection:FireConnection("FlagsChanged", Flag, Value)
-		end
-	end
-	
-	local db
-	Connection.FlagsChanged:Connect(function(Flag, Value)
-		local ScriptFile = Settings.ScriptFile
-		if not db and ScriptFile and writefile then
-			db=true;task.wait(0.1);db=false
-			
-			local Success, Encoded = pcall(function()
-				-- local _Flags = {}
-				-- for _,Flag in pairs(Flags) do _Flags[_] = Flag.Value end
-				return HttpService:JSONEncode(Flags)
-			end)
-			
-			if Success then
-				local Success = pcall(writefile, ScriptFile, Encoded)
-				if Success then
-					Connection:FireConnection("FileSaved", "Script-Flags", ScriptFile, Encoded)
-				end
-			end
-		end
-	end)
-end
+General:Separator("SKILLS")
+General:Toggle("Skill Z", true, function(on) F.SkillZ = on end)
+General:Toggle("Skill X", true, function(on) F.SkillX = on end)
+General:Toggle("Skill C", true, function(on) F.SkillC = on end)
+General:Toggle("Skill V", true, function(on) F.SkillV = on end)
+General:Toggle("Infinite Energy", false, function(on) F.InfEnergy = on end)
 
-local ScreenGui = Create("ScreenGui", CoreGui, {
-	Name = "redz-library-v5",
-}, {
-	Create("UIScale", {
-		Scale = UIScale,
-		Name = "Scale"
-	})
-})
+General:Separator("HAKI / MELEE")
+General:Button("Buy Buso", function() Call("BuyHaki", "Buso") end)
+General:Button("Buy Geppo", function() Call("BuyHaki", "Geppo") end)
+General:Button("Buy Soru", function() Call("BuyHaki", "Soru") end)
+General:Button("Buy Black Leg", function() Call("BuyBlackLeg") end)
+General:Button("Buy Electro", function() Call("BuyElectro") end)
+General:Button("Buy Fishman Karate", function() Call("BuyFishmanKarate") end)
+General:Button("Buy Superhuman", function() Call("BuySuperhuman") end)
+General:Button("Buy Sharkman Karate", function() Call("BuySharkmanKarate", true) end)
+General:Button("Buy Electric Claw", function() Call("BuyElectricClaw", "Start") end)
+General:Button("Buy Dragon Talon", function() Call("BuyDragonTalon") end)
+General:Button("Buy Death Step", function() Call("BuyDeathStep") end)
+General:Toggle("Auto Superhuman", false, function(on) F.AutoSuperhuman = on end)
+General:Toggle("Auto DeathStep", false, function(on) F.AutoDeathStep = on end)
+General:Toggle("Auto Sharkman Karate", false, function(on) F.AutoSharkman = on end)
+General:Toggle("Auto Electric Claw", false, function(on) F.AutoElectricClaw = on end)
+General:Toggle("Auto Dragon Talon", false, function(on) F.AutoDragonTalon = on end)
+General:Toggle("Auto Rainbow Haki", false, function(on) F.AutoRainbowHaki = on end)
+General:Toggle("Auto Observation Haki v2", false, function(on) F.AutoObservation = on end)
 
-local ScreenFind = CoreGui:FindFirstChild(ScreenGui.Name)
-if ScreenFind and ScreenFind ~= ScreenGui then
-	ScreenFind:Destroy()
-end
+General:Separator("MISC")
+General:Toggle("Auto SetSpawn Point", true, function(on)
+    F.AutoSpawn = on
+    if on then Call("SetSpawnPoint") end
+end)
+General:Toggle("Auto Farm BF Mastery", false, function(on) F.AutoBFMastery = on end)
+General:Toggle("Auto Farm Gun Mastery", false, function(on) F.AutoGunMastery = on end)
+General:Toggle("Auto Farm Factory", false, function(on) F.AutoFactory = on end)
+General:Toggle("Auto Mystic Island", false, function(on) F.AutoMystic = on end)
+General:Toggle("Auto Farm Ectoplasm", false, function(on) F.AutoEctoplasm = on end)
+General:Toggle("Auto Yama", false, function(on) F.AutoYama = on end)
+General:Toggle("Auto Evo Race (V2)", false, function(on) F.AutoEvoRace = on end)
+General:Toggle("Auto Bartlio Quest", false, function(on) F.AutoBartilo = on end)
+General:Toggle("Auto Holy Torch", false, function(on) F.AutoHolyTorch = on end)
+General:Toggle("Auto Elite Hunter", false, function(on) F.AutoEliteHunter = on end)
+General:Toggle("Auto Elite Hunter Hop", false, function(on) F.AutoEliteHunterHop = on end)
+General:Toggle("Auto Kill Admin Boss", false, function(on) F.AutoAdminBoss = on end)
+General:Toggle("Auto Kill Admin Boss Hop", false, function(on) F.AutoAdminBossHop = on end)
 
-local function GetStr(val)
-	if type(val) == "function" then
-		return val()
-	end
-	return val
-end
+-- Combat
+Combat:Separator("ATTACK")
+Combat:Toggle("Kill Aura", false, function(on) F.KillAura = on end)
+Combat:Slider("Kill Aura Range", 5, 50, 15, function(v) F.KillAuraRange = v end)
+Combat:Toggle("Auto Farm Dungeon", false, function(on) F.AutoDungeon = on end)
+Combat:Toggle("Auto Awakener", false, function(on) F.AutoAwakener = on end)
+Combat:Toggle("Auto Select Dungeon", false, function(on) F.AutoSelectDungeon = on end)
+Combat:Toggle("Auto Buy Chip", false, function(on) F.AutoBuyChip = on end)
+Combat:Toggle("Auto Start Raid", false, function(on) F.AutoStartRaid = on end)
+Combat:Dropdown("Raid Chip", {"Flame", "Quake", "Rumble", "Light", "Dark", "Ice", "Magma", "Buddha", "Love", "Spider", "Tiger", "Dough", "Phoenix", "Venom", "Blizzard", "Soul"}, function(v) F.SelectChip = v end)
 
-local function ConnectSave(Instance, func)
-	Instance.InputBegan:Connect(function(Input)
-		if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-			while UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do task.wait()
-			end
-		end
-		func()
-	end)
-end
+-- Players
+PlayersT:Separator("PLAYER")
+PlayersT:Toggle("Spectate Player", false, function(on) F.Spectate = on end)
+PlayersT:Toggle("Teleport to Player", false, function(on) F.TeleportPlayer = on end)
+PlayersT:Toggle("Auto Farm Player", false, function(on) F.AutoFarmPlayer = on end)
+PlayersT:Toggle("Aimbot Gun", false, function(on) F.AimbotGun = on end)
+PlayersT:Toggle("Aimbot Skill", false, function(on) F.AimbotSkill = on end)
+PlayersT:Toggle("Enabled PvP", false, function(on)
+    F.PvP = on
+    if on then Call("EnablePvp", true) end
+end)
+PlayersT:Toggle("Safe Mode", false, function(on) F.SafeMode = on end)
+PlayersT:Toggle("Auto Farm Bounty", false, function(on) F.AutoBounty = on end)
+PlayersT:Toggle("Auto Farm Bounty Hop", false, function(on) F.AutoBountyHop = on end)
+PlayersT:Textbox("Player Name", function(v) F.TargetPlayer = v end)
 
-local function CreateTween(Configs)
-	local Instance = Configs[1] or Configs.Instance
-	local Prop = Configs[2] or Configs.Prop
-	local NewVal = Configs[3] or Configs.NewVal
-	local Time = Configs[4] or Configs.Time or 0.5
-	local TweenWait = Configs[5] or Configs.wait or false
-	local TweenInfo = TweenInfo.new(Time, Enum.EasingStyle.Quint)
-	
-	local Tween = TweenService:Create(Instance, TweenInfo, {[Prop] = NewVal})
-	Tween:Play()
-	if TweenWait then
-		Tween.Completed:Wait()
-	end
-	return Tween
-end
+-- Teleport
+TeleportT:Separator("TELEPORT")
+TeleportT:Button("Server Hop", function() Hub.Hop() end)
+TeleportT:Button("Copy Server ID", function()
+    if setclipboard then pcall(function() setclipboard(game.JobId) end) end
+end)
+TeleportT:Button("Teleport Sea 1", function() pcall(function() Teleport:Teleport(2753915549, LP) end) end)
+TeleportT:Button("Teleport Sea 2", function() pcall(function() Teleport:Teleport(4442272183, LP) end) end)
+TeleportT:Button("Teleport Sea 3", function() pcall(function() Teleport:Teleport(7449423635, LP) end) end)
 
-local function MakeDrag(Instance)
-	task.spawn(function()
-		SetProps(Instance, {
-			Active = true,
-			AutoButtonColor = false
-		})
-		
-		local DragStart, StartPos, InputOn
-		
-		local function Update(Input)
-			local delta = Input.Position - DragStart
-			local Position = UDim2.new(StartPos.X.Scale, StartPos.X.Offset + delta.X / UIScale, StartPos.Y.Scale, StartPos.Y.Offset + delta.Y / UIScale)
-			-- Instance.Position = Position
-			CreateTween({Instance, "Position", Position, 0.35})
-		end
-		
-		Instance.MouseButton1Down:Connect(function()
-			InputOn = true
-		end)
-		
-		Instance.InputBegan:Connect(function(Input)
-			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-				StartPos = Instance.Position
-				DragStart = Input.Position
-				
-				while UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do RunService.Heartbeat:Wait()
-					if InputOn then
-						Update(Input)
-					end
-				end
-				InputOn = false
-			end
-		end)
-	end)
-	return Instance
-end
-
-local function VerifyTheme(Theme)
-	for name,_ in pairs(redzlib.Themes) do
-		if name == Theme then
-			return true
-		end
-	end
-end
-
-local function SaveJson(FileName, save)
-	if writefile then
-		local json = HttpService:JSONEncode(save)
-		writefile(FileName, json)
-	end
-end
-
-local Theme = redzlib.Themes[redzlib.Save.Theme]
-
-local function AddEle(Name, Func)
-	redzlib.Elements[Name] = Func
-end
-
-local function Make(Ele, Instance, props, ...)
-	local Element = redzlib.Elements[Ele](Instance, props, ...)
-	return Element
-end
-
-AddEle("Corner", function(parent, CornerRadius)
-	local New = SetProps(Create("UICorner", parent, {
-		CornerRadius = CornerRadius or UDim.new(0, 7)
-	}), props)
-	return New
+-- Misc
+Misc:Separator("VISUAL")
+Misc:Toggle("ESP Player", false, function(on) F.ESPPlayer = on end)
+Misc:Toggle("ESP Chest", false, function(on) F.ESPChest = on end)
+Misc:Toggle("ESP Fruit", false, function(on) F.ESPFruit = on end)
+Misc:Toggle("ESP Flower", false, function(on) F.ESPFlower = on end)
+Misc:Toggle("ESP Island", false, function(on) F.ESPIsland = on end)
+Misc:Toggle("Remove Fog", false, function(on)
+    F.RemoveFog = on
+    pcall(function() Workspace.FogEnd = on and math.huge or 1000 end)
+end)
+Misc:Toggle("NoClip", false, function(on) F.NoClip = on end)
+Misc:Toggle("Walk on Water", false, function(on) F.WalkWater = on end)
+Misc:Toggle("Highlight Mode", false, function(on) F.HighlightMode = on end)
+Misc:Toggle("Infinite Ability", false, function(on) F.InfAbility = on end)
+Misc:Toggle("Infinite Geppo", false, function(on) F.InfGeppo = on end)
+Misc:Toggle("Infinite Soru", false, function(on) F.InfSoru = on end)
+Misc:Toggle("Dodge No Cooldown", false, function(on) F.DodgeNoCd = on end)
+Misc:Toggle("Auto Active Race", false, function(on) F.AutoRace = on end)
+Misc:Slider("FPS Cap", 30, 240, 60, function(v)
+    if setfpscap then pcall(function() setfpscap(v) end) end
 end)
 
-AddEle("Stroke", function(parent, props, ...)
-	local args = {...}
-	local New = InsertTheme(SetProps(Create("UIStroke", parent, {
-		Color = args[1] or Theme["Color Stroke"],
-		Thickness = args[2] or 1,
-		ApplyStrokeMode = "Border"
-	}), props), "Stroke")
-	return New
-end)
-
-AddEle("Button", function(parent, props, ...)
-	local args = {...}
-	local New = InsertTheme(SetProps(Create("TextButton", parent, {
-		Text = "",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme["Color Hub 2"],
-		AutoButtonColor = false
-	}), props), "Frame")
-	
-	New.MouseEnter:Connect(function()
-		New.BackgroundTransparency = 0.4
-	end)
-	New.MouseLeave:Connect(function()
-		New.BackgroundTransparency = 0
-	end)
-	if args[1] then
-		New.Activated:Connect(args[1])
-	end
-	return New
-end)
-
-AddEle("Gradient", function(parent, props, ...)
-	local args = {...}
-	local New = InsertTheme(SetProps(Create("UIGradient", parent, {
-		Color = Theme["Color Hub 1"]
-	}), props), "Gradient")
-	return New
-end)
-
-local function ButtonFrame(Instance, Title, Description, HolderSize)
-	local TitleL = InsertTheme(Create("TextLabel", {
-		Font = Enum.Font.GothamMedium,
-		TextColor3 = Theme["Color Text"],
-		Size = UDim2.new(1, -20),
-		AutomaticSize = "Y",
-		Position = UDim2.new(0, 0, 0.5),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundTransparency = 1,
-		TextTruncate = "AtEnd",
-		TextSize = 10,
-		TextXAlignment = "Left",
-		Text = "",
-		RichText = true
-	}), "Text")
-	
-	local DescL = InsertTheme(Create("TextLabel", {
-		Font = Enum.Font.Gotham,
-		TextColor3 = Theme["Color Dark Text"],
-		Size = UDim2.new(1, -20),
-		AutomaticSize = "Y",
-		Position = UDim2.new(0, 12, 0, 15),
-		BackgroundTransparency = 1,
-		TextWrapped = true,
-		TextSize = 8,
-		TextXAlignment = "Left",
-		Text = "",
-		RichText = true
-	}), "DarkText")
-
-	local Frame = Make("Button", Instance, {
-		Size = UDim2.new(1, 0, 0, 25),
-		AutomaticSize = "Y",
-		Name = "Option"
-	})Make("Corner", Frame, UDim.new(0, 6))
-	
-	LabelHolder = Create("Frame", Frame, {
-		AutomaticSize = "Y",
-		BackgroundTransparency = 1,
-		Size = HolderSize,
-		Position = UDim2.new(0, 10, 0),
-		AnchorPoint = Vector2.new(0, 0)
-	}, {
-		Create("UIListLayout", {
-			SortOrder = "LayoutOrder",
-			VerticalAlignment = "Center",
-			Padding = UDim.new(0, 2)
-		}),
-		Create("UIPadding", {
-			PaddingBottom = UDim.new(0, 5),
-			PaddingTop = UDim.new(0, 5)
-		}),
-		TitleL,
-		DescL,
-	})
-	
-	local Label = {}
-	function Label:SetTitle(NewTitle)
-		if type(NewTitle) == "string" and NewTitle:gsub(" ", ""):len() > 0 then
-			TitleL.Text = NewTitle
-		end
-	end
-	function Label:SetDesc(NewDesc)
-		if type(NewDesc) == "string" and NewDesc:gsub(" ", ""):len() > 0 then
-			DescL.Visible = true
-			DescL.Text = NewDesc
-			LabelHolder.Position = UDim2.new(0, 10, 0)
-			LabelHolder.AnchorPoint = Vector2.new(0, 0)
-		else
-			DescL.Visible = false
-			DescL.Text = ""
-			LabelHolder.Position = UDim2.new(0, 10, 0.5)
-			LabelHolder.AnchorPoint = Vector2.new(0, 0.5)
-		end
-	end
-	
-	Label:SetTitle(Title)
-	Label:SetDesc(Description)
-	return Frame, Label
-end
-
-local function GetColor(Instance)
-	if Instance:IsA("Frame") then
-		return "BackgroundColor3"
-	elseif Instance:IsA("ImageLabel") then
-		return "ImageColor3"
-	elseif Instance:IsA("TextLabel") then
-		return "TextColor3"
-	elseif Instance:IsA("ScrollingFrame") then
-		return "ScrollBarImageColor3"
-	elseif Instance:IsA("UIStroke") then
-		return "Color"
-	end
-	return ""
-end
-
--- /////////// --
-function redzlib:GetIcon(index)
-	if type(index) ~= "string" or index:find("rbxassetid://") or #index == 0 then
-		return index
-	end
-	
-	local firstMatch = nil
-	index = string.lower(index):gsub("lucide", ""):gsub("-", "")
-	
-	if self.Icons[index] then
-	  return self.Icons[index]
-	end
-	
-	for Name, Icon in self.Icons do
-		if Name == index then
-			return Icon
-		elseif not firstMatch and Name:find(index, 1, true) then
-			firstMatch = Icon
-		end
-	end
-	
-	return firstMatch or index
-end
-
-function redzlib:SetTheme(NewTheme)
-	if not VerifyTheme(NewTheme) then return end
-	
-	redzlib.Save.Theme = NewTheme
-	SaveJson("redz library V5.json", redzlib.Save)
-	Theme = redzlib.Themes[NewTheme]
-	
-	Comnection:FireConnection("ThemeChanged", NewTheme)
-	table.foreach(redzlib.Instances, function(_,Val)
-		if Val.Type == "Gradient" then
-			Val.Instance.Color = Theme["Color Hub 1"]
-		elseif Val.Type == "Frame" then
-			Val.Instance.BackgroundColor3 = Theme["Color Hub 2"]
-		elseif Val.Type == "Stroke" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Stroke"]
-		elseif Val.Type == "Theme" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Theme"]
-		elseif Val.Type == "Text" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Text"]
-		elseif Val.Type == "DarkText" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Dark Text"]
-		elseif Val.Type == "ScrollBar" then
-			Val.Instance[GetColor(Val.Instance)] = Theme["Color Theme"]
-		end
-	end)
-end
-
-function redzlib:SetScale(NewScale)
-	NewScale = ViewportSize.Y / math.clamp(NewScale, 300, 2000)
-	UIScale, ScreenGui.Scale.Scale = NewScale, NewScale
-end
-
-function redzlib:MakeWindow(Configs)
-	local WTitle = Configs[1] or Configs.Name or Configs.Title or "redz Library V5"
-	local WMiniText = Configs[2] or Configs.SubTitle or "by : redz9999"
-	
-	Settings.ScriptFile = Configs[3] or Configs.SaveFolder or false
-	
-	local function LoadFile()
-		local File = Settings.ScriptFile
-		if type(File) ~= "string" then return end
-		if not readfile or not isfile then return end
-		local s, r = pcall(isfile, File)
-		
-		if s and r then
-			local s, _Flags = pcall(readfile, File)
-			
-			if s and type(_Flags) == "string" then
-				local s,r = pcall(function() return HttpService:JSONDecode(_Flags) end)
-				Flags = s and r or {}
-			end
-		end
-	end;LoadFile()
-	
-	local UISizeX, UISizeY = unpack(redzlib.Save.UISize)
-	local MainFrame = InsertTheme(Create("ImageButton", ScreenGui, {
-		Size = UDim2.fromOffset(UISizeX, UISizeY),
-		Position = UDim2.new(0.5, -UISizeX/2, 0.5, -UISizeY/2),
-		BackgroundTransparency = 0.03,
-		Name = "Hub"
-	}), "Main")
-	Make("Gradient", MainFrame, {
-		Rotation = 45
-	})MakeDrag(MainFrame)
-	
-	local MainCorner = Make("Corner", MainFrame)
-	
-	local Components = Create("Folder", MainFrame, {
-		Name = "Components"
-	})
-	
-	local DropdownHolder = Create("Folder", ScreenGui, {
-		Name = "Dropdown"
-	})
-	
-	local TopBar = Create("Frame", Components, {
-		Size = UDim2.new(1, 0, 0, 28),
-		BackgroundTransparency = 1,
-		Name = "Top Bar"
-	})
-	
-	local Title = InsertTheme(Create("TextLabel", TopBar, {
-		Position = UDim2.new(0, 15, 0.5),
-		AnchorPoint = Vector2.new(0, 0.5),
-		AutomaticSize = "XY",
-		Text = WTitle,
-		TextXAlignment = "Left",
-		TextSize = 12,
-		TextColor3 = Theme["Color Text"],
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		Name = "Title"
-	}, {
-		InsertTheme(Create("TextLabel", {
-			Size = UDim2.fromScale(0, 1),
-			AutomaticSize = "X",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(1, 5, 0.9),
-			Text = WMiniText,
-			TextColor3 = Theme["Color Dark Text"],
-			BackgroundTransparency = 1,
-			TextXAlignment = "Left",
-			TextYAlignment = "Bottom",
-			TextSize = 8,
-			Font = Enum.Font.Gotham,
-			Name = "SubTitle"
-		}), "DarkText")
-	}), "Text")
-	
-	local MainScroll = InsertTheme(Create("ScrollingFrame", Components, {
-		Size = UDim2.new(0, redzlib.Save.TabSize, 1, -TopBar.Size.Y.Offset),
-		ScrollBarImageColor3 = Theme["Color Theme"],
-		Position = UDim2.new(0, 0, 1, 0),
-		AnchorPoint = Vector2.new(0, 1),
-		ScrollBarThickness = 1.5,
-		BackgroundTransparency = 1,
-		ScrollBarImageTransparency = 0.2,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = "Y",
-		ScrollingDirection = "Y",
-		BorderSizePixel = 0,
-		Name = "Tab Scroll"
-	}, {
-		Create("UIPadding", {
-			PaddingLeft = UDim.new(0, 10),
-			PaddingRight = UDim.new(0, 10),
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 10)
-		}), Create("UIListLayout", {
-			Padding = UDim.new(0, 5)
-		})
-	}), "ScrollBar")
-	
-	local Containers = Create("Frame", Components, {
-		Size = UDim2.new(1, -MainScroll.Size.X.Offset, 1, -TopBar.Size.Y.Offset),
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, 0, 1, 0),
-		BackgroundTransparency = 1,
-		ClipsDescendants = true,
-		Name = "Containers"
-	})
-	
-	local ControlSize1, ControlSize2 = MakeDrag(Create("ImageButton", MainFrame, {
-		Size = UDim2.new(0, 35, 0, 35),
-		Position = MainFrame.Size,
-		Active = true,
-		AnchorPoint = Vector2.new(0.8, 0.8),
-		BackgroundTransparency = 1,
-		Name = "Control Hub Size"
-	})), MakeDrag(Create("ImageButton", MainFrame, {
-		Size = UDim2.new(0, 20, 1, -30),
-		Position = UDim2.new(0, MainScroll.Size.X.Offset, 1, 0),
-		AnchorPoint = Vector2.new(0.5, 1),
-		Active = true,
-		BackgroundTransparency = 1,
-		Name = "Control Tab Size"
-	}))
-	
-	local function ControlSize()
-		local Pos1, Pos2 = ControlSize1.Position, ControlSize2.Position
-		ControlSize1.Position = UDim2.fromOffset(math.clamp(Pos1.X.Offset, 430, 1000), math.clamp(Pos1.Y.Offset, 200, 500))
-		ControlSize2.Position = UDim2.new(0, math.clamp(Pos2.X.Offset, 135, 250), 1, 0)
-		
-		MainScroll.Size = UDim2.new(0, ControlSize2.Position.X.Offset, 1, -TopBar.Size.Y.Offset)
-		Containers.Size = UDim2.new(1, -MainScroll.Size.X.Offset, 1, -TopBar.Size.Y.Offset)
-		MainFrame.Size = ControlSize1.Position
-	end
-	
-	ControlSize1:GetPropertyChangedSignal("Position"):Connect(ControlSize)
-	ControlSize2:GetPropertyChangedSignal("Position"):Connect(ControlSize)
-	
-	ConnectSave(ControlSize1, function()
-		if not Minimized then
-			redzlib.Save.UISize = {MainFrame.Size.X.Offset, MainFrame.Size.Y.Offset}
-			SaveJson("redz library V5.json", redzlib.Save)
-		end
-	end)
-	
-	ConnectSave(ControlSize2, function()
-		redzlib.Save.TabSize = MainScroll.Size.X.Offset
-		SaveJson("redz library V5.json", redzlib.Save)
-	end)
-	
-	local ButtonsFolder = Create("Folder", TopBar, {
-		Name = "Buttons"
-	})
-	
-	local CloseButton = Create("ImageButton", {
-		Size = UDim2.new(0, 14, 0, 14),
-		Position = UDim2.new(1, -10, 0.5),
-		AnchorPoint = Vector2.new(1, 0.5),
-		BackgroundTransparency = 1,
-		Image = "rbxassetid://10747384394",
-		AutoButtonColor = false,
-		Name = "Close"
-	})
-	
-	local MinimizeButton = SetProps(CloseButton:Clone(), {
-		Position = UDim2.new(1, -35, 0.5),
-		Image = "rbxassetid://10734896206",
-		Name = "Minimize"
-	})
-	
-	SetChildren(ButtonsFolder, {
-		CloseButton,
-		MinimizeButton
-	})
-	
-	local Minimized, SaveSize, WaitClick
-	local Window, FirstTab = {}, false
-	function Window:CloseBtn()
-		local Dialog = Window:Dialog({
-			Title = "Close",
-			Text = "You Want Close Ui?",
-			Options = {
-				{"Confirm", function()
-					ScreenGui:Destroy()
-				end},
-				{"Cancel"}
-			}
-		})
-	end
-	function Window:MinimizeBtn()
-		if WaitClick then return end
-		WaitClick = true
-		
-		if Minimized then
-			MinimizeButton.Image = "rbxassetid://10734896206"
-			CreateTween({MainFrame, "Size", SaveSize, 0.25, true})
-			ControlSize1.Visible = true
-			ControlSize2.Visible = true
-			Minimized = false
-		else
-			MinimizeButton.Image = "rbxassetid://10734924532"
-			SaveSize = MainFrame.Size
-			ControlSize1.Visible = false
-			ControlSize2.Visible = false
-			CreateTween({MainFrame, "Size", UDim2.fromOffset(MainFrame.Size.X.Offset, 28), 0.25, true})
-			Minimized = true
-		end
-		
-		WaitClick = false
-	end
-	function Window:Minimize()
-		MainFrame.Visible = not MainFrame.Visible
-	end
-	function Window:AddMinimizeButton(Configs)
-		local Button = MakeDrag(Create("ImageButton", ScreenGui, {
-			Size = UDim2.fromOffset(35, 35),
-			Position = UDim2.fromScale(0.15, 0.15),
-			BackgroundTransparency = 1,
-			BackgroundColor3 = Theme["Color Hub 2"],
-			AutoButtonColor = false
-		}))
-		
-		local Stroke, Corner
-		if Configs.Corner then
-			Corner = Make("Corner", Button)
-			SetProps(Corner, Configs.Corner)
-		end
-		if Configs.Stroke then
-			Stroke = Make("Stroke", Button)
-			SetProps(Stroke, Configs.Corner)
-		end
-		
-		SetProps(Button, Configs.Button)
-		Button.Activated:Connect(Window.Minimize)
-		
-		return {
-			Stroke = Stroke,
-			Corner = Corner,
-			Button = Button
-		}
-	end
-	function Window:Set(Val1, Val2)
-		if type(Val1) == "string" and type(Val2) == "string" then
-			Title.Text = Val1
-			Title.SubTitle.Text = Val2
-		elseif type(Val1) == "string" then
-			Title.Text = Val1
-		end
-	end
-	function Window:Dialog(Configs)
-		if MainFrame:FindFirstChild("Dialog") then return end
-		if Minimized then
-			Window:MinimizeBtn()
-		end
-		
-		local DTitle = Configs[1] or Configs.Title or "Dialog"
-		local DText = Configs[2] or Configs.Text or "This is a Dialog"
-		local DOptions = Configs[3] or Configs.Options or {}
-		
-		local Frame = Create("Frame", {
-			Active = true,
-			Size = UDim2.fromOffset(250 * 1.08, 150 * 1.08),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5)
-		}, {
-			InsertTheme(Create("TextLabel", {
-				Font = Enum.Font.GothamBold,
-				Size = UDim2.new(1, 0, 0, 20),
-				Text = DTitle,
-				TextXAlignment = "Left",
-				TextColor3 = Theme["Color Text"],
-				TextSize = 15,
-				Position = UDim2.fromOffset(15, 5),
-				BackgroundTransparency = 1
-			}), "Text"),
-			InsertTheme(Create("TextLabel", {
-				Font = Enum.Font.GothamMedium,
-				Size = UDim2.new(1, -25),
-				AutomaticSize = "Y",
-				Text = DText,
-				TextXAlignment = "Left",
-				TextColor3 = Theme["Color Dark Text"],
-				TextSize = 12,
-				Position = UDim2.fromOffset(15, 25),
-				BackgroundTransparency = 1,
-				TextWrapped = true
-			}), "DarkText")
-		})Make("Gradient", Frame, {Rotation = 270})Make("Corner", Frame)
-		
-		local ButtonsHolder = Create("Frame", Frame, {
-			Size = UDim2.fromScale(1, 0.35),
-			Position = UDim2.fromScale(0, 1),
-			AnchorPoint = Vector2.new(0, 1),
-			BackgroundColor3 = Theme["Color Hub 2"],
-			BackgroundTransparency = 1
-		}, {
-			Create("UIListLayout", {
-				Padding = UDim.new(0, 10),
-				VerticalAlignment = "Center",
-				FillDirection = "Horizontal",
-				HorizontalAlignment = "Center"
-			})
-		})
-		
-		local Screen = InsertTheme(Create("Frame", MainFrame, {
-			BackgroundTransparency = 0.6,
-			Active = true,
-			BackgroundColor3 = Theme["Color Hub 2"],
-			Size = UDim2.new(1, 0, 1, 0),
-			BackgroundColor3 = Theme["Color Stroke"],
-			Name = "Dialog"
-		}), "Stroke")
-		
-		MainCorner:Clone().Parent = Screen
-		Frame.Parent = Screen
-		CreateTween({Frame, "Size", UDim2.fromOffset(250, 150), 0.2})
-		CreateTween({Frame, "Transparency", 0, 0.15})
-		CreateTween({Screen, "Transparency", 0.3, 0.15})
-		
-		local ButtonCount, Dialog = 1, {}
-		function Dialog:Button(Configs)
-			local Name = Configs[1] or Configs.Name or Configs.Title or ""
-			local Callback = Configs[2] or Configs.Callback or function()end
-			
-			ButtonCount = ButtonCount + 1
-			local Button = Make("Button", ButtonsHolder)
-			Make("Corner", Button)
-			SetProps(Button, {
-				Text = Name,
-				Font = Enum.Font.GothamBold,
-				TextColor3 = Theme["Color Text"],
-				TextSize = 12
-			})
-			
-			for _,Button in pairs(ButtonsHolder:GetChildren()) do
-				if Button:IsA("TextButton") then
-					Button.Size = UDim2.new(1 / ButtonCount, -(((ButtonCount - 1) * 20) / ButtonCount), 0, 32) -- Fluent Library :)
-				end
-			end
-			Button.Activated:Connect(Dialog.Close)
-			Button.Activated:Connect(Callback)
-		end
-		function Dialog:Close()
-			CreateTween({Frame, "Size", UDim2.fromOffset(250 * 1.08, 150 * 1.08), 0.2})
-			CreateTween({Screen, "Transparency", 1, 0.15})
-			CreateTween({Frame, "Transparency", 1, 0.15, true})
-			Screen:Destroy()
-		end
-		table.foreach(DOptions, function(_,Button)
-			Dialog:Button(Button)
-		end)
-		return Dialog
-	end
-	function Window:SelectTab(TabSelect)
-		if type(TabSelect) == "number" then
-			redzlib.Tabs[TabSelect].func:Enable()
-		else
-			for _,Tab in pairs(redzlib.Tabs) do
-				if Tab.Cont == TabSelect.Cont then
-					Tab.func:Enable()
-				end
-			end
-		end
-	end
-	
-	local ContainerList = {}
-	function Window:MakeTab(paste, Configs)
-		if type(paste) == "table" then Configs = paste end
-		local TName = Configs[1] or Configs.Title or "Tab!"
-		local TIcon = Configs[2] or Configs.Icon or ""
-		
-		TIcon = redzlib:GetIcon(TIcon)
-		if not TIcon:find("rbxassetid://") or TIcon:gsub("rbxassetid://", ""):len() < 6 then
-			TIcon = false
-		end
-		
-		local TabSelect = Make("Button", MainScroll, {
-			Size = UDim2.new(1, 0, 0, 24)
-		})Make("Corner", TabSelect)
-		
-		local LabelTitle = InsertTheme(Create("TextLabel", TabSelect, {
-			Size = UDim2.new(1, TIcon and -25 or -15, 1),
-			Position = UDim2.fromOffset(TIcon and 25 or 15),
-			BackgroundTransparency = 1,
-			Font = Enum.Font.GothamMedium,
-			Text = TName,
-			TextColor3 = Theme["Color Text"],
-			TextSize = 10,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTransparency = (FirstTab and 0.3) or 0,
-			TextTruncate = "AtEnd"
-		}), "Text")
-		
-		local LabelIcon = InsertTheme(Create("ImageLabel", TabSelect, {
-			Position = UDim2.new(0, 8, 0.5),
-			Size = UDim2.new(0, 13, 0, 13),
-			AnchorPoint = Vector2.new(0, 0.5),
-			Image = TIcon or "",
-			BackgroundTransparency = 1,
-			ImageTransparency = (FirstTab and 0.3) or 0
-		}), "Text")
-		
-		local Selected = InsertTheme(Create("Frame", TabSelect, {
-			Size = FirstTab and UDim2.new(0, 4, 0, 4) or UDim2.new(0, 4, 0, 13),
-			Position = UDim2.new(0, 1, 0.5),
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = Theme["Color Theme"],
-			BackgroundTransparency = FirstTab and 1 or 0
-		}), "Theme")Make("Corner", Selected, UDim.new(0.5, 0))
-		
-		local Container = InsertTheme(Create("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 1, 0),
-			Position = UDim2.new(0, 0, 1),
-			AnchorPoint = Vector2.new(0, 1),
-			ScrollBarThickness = 1.5,
-			BackgroundTransparency = 1,
-			ScrollBarImageTransparency = 0.2,
-			ScrollBarImageColor3 = Theme["Color Theme"],
-			AutomaticCanvasSize = "Y",
-			ScrollingDirection = "Y",
-			BorderSizePixel = 0,
-			CanvasSize = UDim2.new(),
-			Name = ("Container %i [ %s ]"):format(#ContainerList + 1, TName)
-		}, {
-			Create("UIPadding", {
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 10),
-				PaddingTop = UDim.new(0, 10),
-				PaddingBottom = UDim.new(0, 10)
-			}), Create("UIListLayout", {
-				Padding = UDim.new(0, 5)
-			})
-		}), "ScrollBar")
-		
-		table.insert(ContainerList, Container)
-		
-		if not FirstTab then Container.Parent = Containers end
-		
-		local Tab = { Enabled = (FirstTab == false) }
-		
-		local function Tabs()
-			if Container.Parent then return end
-			for _,Frame in pairs(ContainerList) do
-				if Frame:IsA("ScrollingFrame") and Frame ~= Container then
-					Frame.Parent = nil
-				end
-			end
-			Container.Parent = Containers
-			Container.Size = UDim2.new(1, 0, 1, 150)
-			table.foreach(redzlib.Tabs, function(_,Tab)
-				if Tab.Cont ~= Container then
-					Tab.func:Disable()
-				end
-			end)
-			Tab.Enabled = true
-			CreateTween({Container, "Size", UDim2.new(1, 0, 1, 0), 0.3})
-			CreateTween({LabelTitle, "TextTransparency", 0, 0.35})
-			CreateTween({LabelIcon, "ImageTransparency", 0, 0.35})
-			CreateTween({Selected, "Size", UDim2.new(0, 4, 0, 13), 0.35})
-			CreateTween({Selected, "BackgroundTransparency", 0, 0.35})
-		end
-		TabSelect.Activated:Connect(Tabs)
-		
-		FirstTab = true
-		table.insert(redzlib.Tabs, {TabInfo = {Name = TName, Icon = TIcon}, func = Tab, Cont = Container})
-		Tab.Cont = Container
-		
-		function Tab:Disable()
-		  self.Enabled = false
-			Container.Parent = nil
-			CreateTween({LabelTitle, "TextTransparency", 0.3, 0.35})
-			CreateTween({LabelIcon, "ImageTransparency", 0.3, 0.35})
-			CreateTween({Selected, "Size", UDim2.new(0, 4, 0, 4), 0.35})
-			CreateTween({Selected, "BackgroundTransparency", 1, 0.35})
-		end
-		function Tab:Enable()
-			Tabs()
-		end
-		function Tab:Visible(Bool)
-			Funcs:ToggleVisible(TabSelect, Bool)
-			Funcs:ToggleParent(Container, Bool, Containers)
-		end
-		function Tab:Destroy() TabSelect:Destroy() Container:Destroy() end
-		
-		function Tab:AddSection(Configs)
-			local SectionName = type(Configs) == "string" and Configs or Configs[1] or Configs.Name or Configs.Title or Configs.Section
-			
-			local SectionFrame = Create("Frame", Container, {
-				Size = UDim2.new(1, 0, 0, 20),
-				BackgroundTransparency = 1,
-				Name = "Option"
-			})
-			
-			local SectionLabel = InsertTheme(Create("TextLabel", SectionFrame, {
-				Font = Enum.Font.GothamBold,
-				Text = SectionName,
-				TextColor3 = Theme["Color Text"],
-				Size = UDim2.new(1, -25, 1, 0),
-				Position = UDim2.new(0, 5),
-				BackgroundTransparency = 1,
-				TextTruncate = "AtEnd",
-				TextSize = 14,
-				TextXAlignment = "Left"
-			}), "Text")
-			
-			local Section = {}
-			table.insert(redzlib.Options, {type = "Section", Name = SectionName, func = Section})
-			function Section:Visible(Bool)
-				if Bool == nil then SectionFrame.Visible = not SectionFrame.Visible return end
-				SectionFrame.Visible = Bool
-			end
-			function Section:Destroy()
-				SectionFrame:Destroy()
-			end
-			function Section:Set(New)
-				if New then
-					SectionLabel.Text = GetStr(New)
-				end
-			end
-			return Section
-		end
-		function Tab:AddParagraph(Configs)
-			local PName = Configs[1] or Configs.Title or "Paragraph"
-			local PDesc = Configs[2] or Configs.Text or ""
-			
-			local Frame, LabelFunc = ButtonFrame(Container, PName, PDesc, UDim2.new(1, -20))
-			
-			local Paragraph = {}
-			function Paragraph:Visible(...) Funcs:ToggleVisible(Frame, ...) end
-			function Paragraph:Destroy() Frame:Destroy() end
-			function Paragraph:SetTitle(Val)
-				LabelFunc:SetTitle(GetStr(Val))
-			end
-			function Paragraph:SetDesc(Val)
-				LabelFunc:SetDesc(GetStr(Val))
-			end
-			function Paragraph:Set(Val1, Val2)
-				if Val1 and Val2 then
-					LabelFunc:SetTitle(GetStr(Val1))
-					LabelFunc:SetDesc(GetStr(Val2))
-				elseif Val1 then
-					LabelFunc:SetDesc(GetStr(Val1))
-				end
-			end
-			return Paragraph
-		end
-		function Tab:AddButton(Configs)
-			local BName = Configs[1] or Configs.Name or Configs.Title or "Button!"
-			local BDescription = Configs.Desc or Configs.Description or ""
-			local Callback = Funcs:GetCallback(Configs, 2)
-			
-			local FButton, LabelFunc = ButtonFrame(Container, BName, BDescription, UDim2.new(1, -20))
-			
-			local ButtonIcon = Create("ImageLabel", FButton, {
-				Size = UDim2.new(0, 14, 0, 14),
-				Position = UDim2.new(1, -10, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://10709791437"
-			})
-			
-			FButton.Activated:Connect(function()
-				Funcs:FireCallback(Callback)
-			end)
-			
-			local Button = {}
-			function Button:Visible(...) Funcs:ToggleVisible(FButton, ...) end
-			function Button:Destroy() FButton:Destroy() end
-			function Button:Callback(...) Funcs:InsertCallback(Callback, ...) end
-			function Button:Set(Val1, Val2)
-				if type(Val1) == "string" and type(Val2) == "string" then
-					LabelFunc:SetTitle(Val1)
-					LabelFunc:SetDesc(Val2)
-				elseif type(Val1) == "string" then
-					LabelFunc:SetTitle(Val1)
-				elseif type(Val1) == "function" then
-					Callback = Val1
-				end
-			end
-			return Button
-		end
-		function Tab:AddToggle(Configs)
-			local TName = Configs[1] or Configs.Name or Configs.Title or "Toggle"
-			local TDesc = Configs.Desc or Configs.Description or ""
-			local Callback = Funcs:GetCallback(Configs, 3)
-			local Flag = Configs[4] or Configs.Flag or false
-			local Default = Configs[2] or Configs.Default or false
-			if CheckFlag(Flag) then Default = GetFlag(Flag) end
-			
-			local Button, LabelFunc = ButtonFrame(Container, TName, TDesc, UDim2.new(1, -38))
-			
-			local ToggleHolder = InsertTheme(Create("Frame", Button, {
-				Size = UDim2.new(0, 35, 0, 18),
-				Position = UDim2.new(1, -10, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundColor3 = Theme["Color Stroke"]
-			}), "Stroke")Make("Corner", ToggleHolder, UDim.new(0.5, 0))
-			
-			local Slider = Create("Frame", ToggleHolder, {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(0.8, 0, 0.8, 0),
-				Position = UDim2.new(0.5, 0, 0.5, 0),
-				AnchorPoint = Vector2.new(0.5, 0.5)
-			})
-			
-			local Toggle = InsertTheme(Create("Frame", Slider, {
-				Size = UDim2.new(0, 12, 0, 12),
-				Position = UDim2.new(0, 0, 0.5),
-				AnchorPoint = Vector2.new(0, 0.5),
-				BackgroundColor3 = Theme["Color Theme"]
-			}), "Theme")Make("Corner", Toggle, UDim.new(0.5, 0))
-			
-			local WaitClick
-			local function SetToggle(Val)
-				if WaitClick then return end
-				
-				WaitClick, Default = true, Val
-				SetFlag(Flag, Default)
-				Funcs:FireCallback(Callback, Default)
-				if Default then
-					CreateTween({Toggle, "Position", UDim2.new(1, 0, 0.5), 0.25})
-					CreateTween({Toggle, "BackgroundTransparency", 0, 0.25})
-					CreateTween({Toggle, "AnchorPoint", Vector2.new(1, 0.5), 0.25, Wait or false})
-				else
-					CreateTween({Toggle, "Position", UDim2.new(0, 0, 0.5), 0.25})
-					CreateTween({Toggle, "BackgroundTransparency", 0.8, 0.25})
-					CreateTween({Toggle, "AnchorPoint", Vector2.new(0, 0.5), 0.25, Wait or false})
-				end
-				WaitClick = false
-			end;task.spawn(SetToggle, Default)
-			
-			Button.Activated:Connect(function()
-				SetToggle(not Default)
-			end)
-			
-			local Toggle = {}
-			function Toggle:Visible(...) Funcs:ToggleVisible(Button, ...) end
-			function Toggle:Destroy() Button:Destroy() end
-			function Toggle:Callback(...) Funcs:InsertCallback(Callback, ...)() end
-			function Toggle:Set(Val1, Val2)
-				if type(Val1) == "string" and type(Val2) == "string" then
-					LabelFunc:SetTitle(Val1)
-					LabelFunc:SetDesc(Val2)
-				elseif type(Val1) == "string" then
-					LabelFunc:SetTitle(Val1, false, true)
-				elseif type(Val1) == "boolean" then
-					if WaitClick and Val2 then
-						repeat task.wait() until not WaitClick
-					end
-					task.spawn(SetToggle, Val1)
-				elseif type(Val1) == "function" then
-					Callback = Val1
-				end
-			end
-			return Toggle
-		end
-		function Tab:AddDropdown(Configs)
-			local DName = Configs[1] or Configs.Name or Configs.Title or "Dropdown"
-			local DDesc = Configs.Desc or Configs.Description or ""
-			local DOptions = Configs[2] or Configs.Options or {}
-			local OpDefault = Configs[3] or Configs.Default or {}
-			local Flag = Configs[5] or Configs.Flag or false
-			local DMultiSelect = Configs.MultiSelect or false
-			local Callback = Funcs:GetCallback(Configs, 4)
-			
-			local Button, LabelFunc = ButtonFrame(Container, DName, DDesc, UDim2.new(1, -180))
-			
-			local SelectedFrame = InsertTheme(Create("Frame", Button, {
-				Size = UDim2.new(0, 150, 0, 18),
-				Position = UDim2.new(1, -10, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundColor3 = Theme["Color Stroke"]
-			}), "Stroke")Make("Corner", SelectedFrame, UDim.new(0, 4))
-			
-			local ActiveLabel = InsertTheme(Create("TextLabel", SelectedFrame, {
-				Size = UDim2.new(0.85, 0, 0.85, 0),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, 0),
-				BackgroundTransparency = 1,
-				Font = Enum.Font.GothamBold,
-				TextScaled = true,
-				TextColor3 = Theme["Color Text"],
-				Text = "..."
-			}), "Text")
-			
-			local Arrow = Create("ImageLabel", SelectedFrame, {
-				Size = UDim2.new(0, 15, 0, 15),
-				Position = UDim2.new(0, -5, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				Image = "rbxassetid://10709791523",
-				BackgroundTransparency = 1
-			})
-			
-			local NoClickFrame = Create("TextButton", DropdownHolder, {
-				Name = "AntiClick",
-				Size = UDim2.new(1, 0, 1, 0),
-				BackgroundTransparency = 1,
-				Visible = false,
-				Text = ""
-			})
-			
-			local DropFrame = Create("Frame", NoClickFrame, {
-				Size = UDim2.new(SelectedFrame.Size.X, 0, 0),
-				BackgroundTransparency = 0.1,
-				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-				AnchorPoint = Vector2.new(0, 1),
-				Name = "DropdownFrame",
-				ClipsDescendants = true,
-				Active = true
-			})Make("Corner", DropFrame)Make("Stroke", DropFrame)Make("Gradient", DropFrame, {Rotation = 60})
-			
-			local ScrollFrame = InsertTheme(Create("ScrollingFrame", DropFrame, {
-				ScrollBarImageColor3 = Theme["Color Theme"],
-				Size = UDim2.new(1, 0, 1, 0),
-				ScrollBarThickness = 1.5,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				CanvasSize = UDim2.new(),
-				ScrollingDirection = "Y",
-				AutomaticCanvasSize = "Y",
-				Active = true
-			}, {
-				Create("UIPadding", {
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 8),
-					PaddingTop = UDim.new(0, 5),
-					PaddingBottom = UDim.new(0, 5)
-				}), Create("UIListLayout", {
-					Padding = UDim.new(0, 4)
-				})
-			}), "ScrollBar")
-			
-			local ScrollSize, WaitClick = 5
-			local function Disable()
-				WaitClick = true
-				CreateTween({Arrow, "Rotation", 0, 0.2})
-				CreateTween({DropFrame, "Size", UDim2.new(0, 152, 0, 0), 0.2, true})
-				CreateTween({Arrow, "ImageColor3", Color3.fromRGB(255, 255, 255), 0.2})
-				Arrow.Image = "rbxassetid://10709791523"
-				NoClickFrame.Visible = false
-				WaitClick = false
-			end
-			
-			local function GetFrameSize()
-				return UDim2.fromOffset(152, ScrollSize)
-			end
-			
-			local function CalculateSize()
-				local Count = 0
-				for _,Frame in pairs(ScrollFrame:GetChildren()) do
-					if Frame:IsA("Frame") or Frame.Name == "Option" then
-						Count = Count + 1
-					end
-				end
-				ScrollSize = (math.clamp(Count, 0, 10) * 25) + 10
-				if NoClickFrame.Visible then
-					NoClickFrame.Visible = true
-					CreateTween({DropFrame, "Size", GetFrameSize(), 0.2, true})
-				end
-			end
-			
-			local function Minimize()
-				if WaitClick then return end
-				WaitClick = true
-				if NoClickFrame.Visible then
-					Arrow.Image = "rbxassetid://10709791523"
-					CreateTween({Arrow, "ImageColor3", Color3.fromRGB(255, 255, 255), 0.2})
-					CreateTween({DropFrame, "Size", UDim2.new(0, 152, 0, 0), 0.2, true})
-					NoClickFrame.Visible = false
-				else
-					NoClickFrame.Visible = true
-					Arrow.Image = "rbxassetid://10709790948"
-					CreateTween({Arrow, "ImageColor3", Theme["Color Theme"], 0.2})
-					CreateTween({DropFrame, "Size", GetFrameSize(), 0.2, true})
-				end
-				WaitClick = false
-			end
-			
-			local function CalculatePos()
-				local FramePos = SelectedFrame.AbsolutePosition
-				local ScreenSize = ScreenGui.AbsoluteSize
-				local ClampX = math.clamp((FramePos.X / UIScale), 0, ScreenSize.X / UIScale - DropFrame.Size.X.Offset)
-				local ClampY = math.clamp((FramePos.Y / UIScale) , 0, ScreenSize.Y / UIScale)
-				
-				local NewPos = UDim2.fromOffset(ClampX, ClampY)
-				local AnchorPoint = FramePos.Y > ScreenSize.Y / 1.4 and 1 or ScrollSize > 80 and 0.5 or 0
-				DropFrame.AnchorPoint = Vector2.new(0, AnchorPoint)
-				CreateTween({DropFrame, "Position", NewPos, 0.1})
-			end
-			
-			local AddNewOptions, GetOptions, AddOption, RemoveOption, Selected do
-				local Default = type(OpDefault) ~= "table" and {OpDefault} or OpDefault
-				local MultiSelect = DMultiSelect
-				local Options = {}
-				Selected = MultiSelect and {} or CheckFlag(Flag) and GetFlag(Flag) or Default[1]
-				
-				if MultiSelect then
-					for index, Value in pairs(CheckFlag(Flag) and GetFlag(Flag) or Default) do
-						if type(index) == "string" and (DOptions[index] or table.find(DOptions, index)) then
-							Selected[index] = Value
-						elseif DOptions[Value] then
-							Selected[Value] = true
-						end
-					end
-				end
-				
-				local function CallbackSelected()
-					SetFlag(Flag, MultiSelect and Selected or tostring(Selected or "..."))
-					Funcs:FireCallback(Callback, Selected)
-				end
-				
-				local function UpdateLabel()
-					if MultiSelect then
-						local list = {}
-						for index, Value in pairs(Selected) do
-							if Value then
-								table.insert(list, index)
-							end
-						end
-						ActiveLabel.Text = #list > 0 and table.concat(list, ", ") or "..."
-					else
-						ActiveLabel.Text = tostring(Selected or "...")
-					end
-				end
-				
-				local function UpdateSelected()
-					if MultiSelect then
-						for _,v in pairs(Options) do
-							local nodes, Stats = v.nodes, v.Stats
-							CreateTween({nodes[2], "BackgroundTransparency", Stats and 0 or 0.8, 0.35})
-							CreateTween({nodes[2], "Size", Stats and UDim2.fromOffset(4, 12) or UDim2.fromOffset(4, 4), 0.35})
-							CreateTween({nodes[3], "TextTransparency", Stats and 0 or 0.4, 0.35})
-						end
-					else
-						for _,v in pairs(Options) do
-							local Slt = v.Value == Selected
-							local nodes = v.nodes
-							CreateTween({nodes[2], "BackgroundTransparency", Slt and 0 or 1, 0.35})
-							CreateTween({nodes[2], "Size", Slt and UDim2.fromOffset(4, 14) or UDim2.fromOffset(4, 4), 0.35})
-							CreateTween({nodes[3], "TextTransparency", Slt and 0 or 0.4, 0.35})
-						end
-					end
-					UpdateLabel()
-				end
-				
-				local function Select(Option)
-					if MultiSelect then
-						Option.Stats = not Option.Stats
-						Option.LastCB = tick()
-						
-						Selected[Option.Name] = Option.Stats
-						CallbackSelected()
-					else
-						Option.LastCB = tick()
-						
-						Selected = Option.Value
-						CallbackSelected()
-					end
-					UpdateSelected()
-				end
-				
-				AddOption = function(index, Value)
-					local Name = tostring(type(index) == "string" and index or Value)
-					
-					if Options[Name] then return end
-					Options[Name] = {
-						index = index,
-						Value = Value,
-						Name = Name,
-						Stats = false,
-						LastCB = 0
-					}
-					
-					if MultiSelect then
-						local Stats = Selected[Name]
-						Selected[Name] = Stats or false
-						Options[Name].Stats = Stats
-					end
-					
-					local Button = Make("Button", ScrollFrame, {
-						Name = "Option",
-						Size = UDim2.new(1, 0, 0, 21),
-						Position = UDim2.new(0, 0, 0.5),
-						AnchorPoint = Vector2.new(0, 0.5)
-					})Make("Corner", Button, UDim.new(0, 4))
-					
-					local IsSelected = InsertTheme(Create("Frame", Button, {
-						Position = UDim2.new(0, 1, 0.5),
-						Size = UDim2.new(0, 4, 0, 4),
-						BackgroundColor3 = Theme["Color Theme"],
-						BackgroundTransparency = 1,
-						AnchorPoint = Vector2.new(0, 0.5)
-					}), "Theme")Make("Corner", IsSelected, UDim.new(0.5, 0))
-					
-					local OptioneName = InsertTheme(Create("TextLabel", Button, {
-						Size = UDim2.new(1, 0, 1),
-						Position = UDim2.new(0, 10),
-						Text = Name,
-						TextColor3 = Theme["Color Text"],
-						Font = Enum.Font.GothamBold,
-						TextXAlignment = "Left",
-						BackgroundTransparency = 1,
-						TextTransparency = 0.4
-					}), "Text")
-					
-					Button.Activated:Connect(function()
-						Select(Options[Name])
-					end)
-					
-					Options[Name].nodes = {Button, IsSelected, OptioneName}
-				end
-				
-				RemoveOption = function(index, Value)
-					local Name = tostring(type(index) == "string" and index or Value)
-					if Options[Name] then
-						if MultiSelect then Selected[Name] = nil else Selected = nil end
-						Options[Name].nodes[1]:Destroy()
-						table.clear(Options[Name])
-						Options[Name] = nil
-					end
-				end
-				
-				GetOptions = function()
-					return Options
-				end
-				
-				AddNewOptions = function(List, Clear)
-					if Clear then
-						table.foreach(Options, RemoveOption)
-					end
-					table.foreach(List, AddOption)
-					CallbackSelected()
-					UpdateSelected()
-				end
-				
-				table.foreach(DOptions, AddOption)
-				CallbackSelected()
-				UpdateSelected()
-			end
-			
-			Button.Activated:Connect(Minimize)
-			NoClickFrame.MouseButton1Down:Connect(Disable)
-			NoClickFrame.MouseButton1Click:Connect(Disable)
-			MainFrame:GetPropertyChangedSignal("Visible"):Connect(Disable)
-			SelectedFrame:GetPropertyChangedSignal("AbsolutePosition"):Connect(CalculatePos)
-			
-			Button.Activated:Connect(CalculateSize)
-			ScrollFrame.ChildAdded:Connect(CalculateSize)
-			ScrollFrame.ChildRemoved:Connect(CalculateSize)
-			CalculatePos()
-			CalculateSize()
-			
-			local Dropdown = {}
-			function Dropdown:Visible(...) Funcs:ToggleVisible(Button, ...) end
-			function Dropdown:Destroy() Button:Destroy() end
-			function Dropdown:Callback(...) Funcs:InsertCallback(Callback, ...)(Selected) end
-			
-			function Dropdown:Add(...)
-				local NewOptions = {...}
-				if type(NewOptions[1]) == "table" then
-					table.foreach(Option, function(_,Name)
-						AddOption(Name)
-					end)
-				else
-					table.foreach(NewOptions, function(_,Name)
-						AddOption(Name)
-					end)
-				end
-			end
-			function Dropdown:Remove(Option)
-				for index, Value in pairs(GetOptions()) do
-					if type(Option) == "number" and index == Option or Value.Name == "Option" then
-						RemoveOption(index, Value.Value)
-					end
-				end
-			end
-			function Dropdown:Select(Option)
-				if type(Option) == "string" then
-					for _,Val in pairs(Options) do
-						if Val.Name == Option then
-							Val.Active()
-						end
-					end
-				elseif type(Option) == "number" then
-					for ind,Val in pairs(Options) do
-						if ind == Option then
-							Val.Active()
-						end
-					end
-				end
-			end
-			function Dropdown:Set(Val1, Clear)
-				if type(Val1) == "table" then
-					AddNewOptions(Val1, not Clear)
-				elseif type(Val1) == "function" then
-					Callback = Val1
-				end
-			end
-			return Dropdown
-		end
-		function Tab:AddSlider(Configs)
-			local SName = Configs[1] or Configs.Name or Configs.Title or "Slider!"
-			local SDesc = Configs.Desc or Configs.Description or ""
-			local Min = Configs[2] or Configs.MinValue or Configs.Min or 10
-			local Max = Configs[3] or Configs.MaxValue or Configs.Max or 100
-			local Increase = Configs[4] or Configs.Increase or 1
-			local Callback = Funcs:GetCallback(Configs, 6)
-			local Flag = Configs[7] or Configs.Flag or false
-			local Default = Configs[5] or Configs.Default or 25
-			if CheckFlag(Flag) then Default = GetFlag(Flag) end
-			Min, Max = Min / Increase, Max / Increase
-			
-			local Button, LabelFunc = ButtonFrame(Container, SName, SDesc, UDim2.new(1, -180))
-			
-			local SliderHolder = Create("TextButton", Button, {
-				Size = UDim2.new(0.45, 0, 1),
-				Position = UDim2.new(1),
-				AnchorPoint = Vector2.new(1, 0),
-				AutoButtonColor = false,
-				Text = "",
-				BackgroundTransparency = 1
-			})
-			
-			local SliderBar = InsertTheme(Create("Frame", SliderHolder, {
-				BackgroundColor3 = Theme["Color Stroke"],
-				Size = UDim2.new(1, -20, 0, 6),
-				Position = UDim2.new(0.5, 0, 0.5),
-				AnchorPoint = Vector2.new(0.5, 0.5)
-			}), "Stroke")Make("Corner", SliderBar)
-			
-			local Indicator = InsertTheme(Create("Frame", SliderBar, {
-				BackgroundColor3 = Theme["Color Theme"],
-				Size = UDim2.fromScale(0.3, 1),
-				BorderSizePixel = 0
-			}), "Theme")Make("Corner", Indicator)
-			
-			local SliderIcon = Create("Frame", SliderBar, {
-				Size = UDim2.new(0, 6, 0, 12),
-				BackgroundColor3 = Color3.fromRGB(220, 220, 220),
-				Position = UDim2.fromScale(0.3, 0.5),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundTransparency = 0.2
-			})Make("Corner", SliderIcon)
-			
-			local LabelVal = InsertTheme(Create("TextLabel", SliderHolder, {
-				Size = UDim2.new(0, 14, 0, 14),
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(0, 0, 0.5),
-				BackgroundTransparency = 1,
-				TextColor3 = Theme["Color Text"],
-				Font = Enum.Font.FredokaOne,
-				TextSize = 12
-			}), "Text")
-			
-			local UIScale = Create("UIScale", LabelVal)
-			
-			local BaseMousePos = Create("Frame", SliderBar, {
-				Position = UDim2.new(0, 0, 0.5, 0),
-				Visible = false
-			})
-			
-			local function UpdateLabel(NewValue)
-				local Number = tonumber(NewValue * Increase)
-				Number = math.floor(Number * 100) / 100
-				
-				Default, LabelVal.Text = Number, tostring(Number)
-				Funcs:FireCallback(Callback, Default)
-			end
-			
-			local function ControlPos()
-				local MousePos = Player:GetMouse()
-				local APos = MousePos.X - BaseMousePos.AbsolutePosition.X
-				local ConfigureDpiPos = APos / SliderBar.AbsoluteSize.X
-				
-				SliderIcon.Position = UDim2.new(math.clamp(ConfigureDpiPos, 0, 1), 0, 0.5, 0)
-			end
-			
-			local function UpdateValues()
-				Indicator.Size = UDim2.new(SliderIcon.Position.X.Scale, 0, 1, 0)
-				local SliderPos = SliderIcon.Position.X.Scale
-				local NewValue = math.floor(((SliderPos * Max) / Max) * (Max - Min) + Min)
-				UpdateLabel(NewValue)
-			end
-			
-			SliderHolder.MouseButton1Down:Connect(function()
-				CreateTween({SliderIcon, "Transparency", 0, 0.3})
-				Container.ScrollingEnabled = false
-				while UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do task.wait()
-					ControlPos()
-				end
-				CreateTween({SliderIcon, "Transparency", 0.2, 0.3})
-				Container.ScrollingEnabled = true
-				SetFlag(Flag, Default)
-			end)
-			
-			LabelVal:GetPropertyChangedSignal("Text"):Connect(function()
-				UIScale.Scale = 0.3
-				CreateTween({UIScale, "Scale", 1.2, 0.1})
-				CreateTween({LabelVal, "Rotation", math.random(-1, 1) * 5, 0.15, true})
-				CreateTween({UIScale, "Scale", 1, 0.2})
-				CreateTween({LabelVal, "Rotation", 0, 0.1})
-			end)
-			
-			function SetSlider(NewValue)
-				if type(NewValue) ~= "number" then return end
-				
-				local Min, Max = Min * Increase, Max * Increase
-				
-				local SliderPos = (NewValue - Min) / (Max - Min)
-				
-				SetFlag(Flag, NewValue)
-				CreateTween({ SliderIcon, "Position", UDim2.fromScale(math.clamp(SliderPos, 0, 1), 0.5), 0.3, true })
-			end;SetSlider(Default)
-			
-			SliderIcon:GetPropertyChangedSignal("Position"):Connect(UpdateValues)UpdateValues()
-			
-			local Slider = {}
-			function Slider:Set(NewVal1, NewVal2)
-				if NewVal1 and NewVal2 then
-					LabelFunc:SetTitle(NewVal1)
-					LabelFunc:SetDesc(NewVal2)
-				elseif type(NewVal1) == "string" then
-					LabelFunc:SetTitle(NewVal1)
-				elseif type(NewVal1) == "function" then
-					Callback = NewVal1
-				elseif type(NewVal1) == "number" then
-					SetSlider(NewVal1)
-				end
-			end
-			function Slider:Callback(...) Funcs:InsertCallback(Callback, ...)(tonumber(Default)) end
-			function Slider:Visible(...) Funcs:ToggleVisible(Button, ...) end
-			function Slider:Destroy() Button:Destroy() end
-			return Slider
-		end
-		function Tab:AddTextBox(Configs)
-			local TName = Configs[1] or Configs.Name or Configs.Title or "Text Box"
-			local TDesc = Configs.Desc or Configs.Description or ""
-			local TDefault = Configs[2] or Configs.Default or ""
-			local TPlaceholderText = Configs[5] or Configs.PlaceholderText or "Input"
-			local TClearText = Configs[3] or Configs.ClearText or false
-			local Callback = Funcs:GetCallback(Configs, 4)
-			
-			if type(TDefault) ~= "string" or TDefault:gsub(" ", ""):len() < 1 then
-				TDefault = false
-			end
-			
-			local Button, LabelFunc = ButtonFrame(Container, TName, TDesc, UDim2.new(1, -38))
-			
-			local SelectedFrame = InsertTheme(Create("Frame", Button, {
-				Size = UDim2.new(0, 150, 0, 18),
-				Position = UDim2.new(1, -10, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundColor3 = Theme["Color Stroke"]
-			}), "Stroke")Make("Corner", SelectedFrame, UDim.new(0, 4))
-			
-			local TextBoxInput = InsertTheme(Create("TextBox", SelectedFrame, {
-				Size = UDim2.new(0.85, 0, 0.85, 0),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, 0),
-				BackgroundTransparency = 1,
-				Font = Enum.Font.GothamBold,
-				TextScaled = true,
-				TextColor3 = Theme["Color Text"],
-				ClearTextOnFocus = TClearText,
-				PlaceholderText = TPlaceholderText,
-				Text = ""
-			}), "Text")
-			
-			local Pencil = Create("ImageLabel", SelectedFrame, {
-				Size = UDim2.new(0, 12, 0, 12),
-				Position = UDim2.new(0, -5, 0.5),
-				AnchorPoint = Vector2.new(1, 0.5),
-				Image = "rbxassetid://15637081879",
-				BackgroundTransparency = 1
-			})
-			
-			local TextBox = {}
-			local function Input()
-				local Text = TextBoxInput.Text
-				if Text:gsub(" ", ""):len() > 0 then
-					if TextBox.OnChanging then Text = TextBox.OnChanging(Text) or Text end
-					Funcs:FireCallback(Callback, Text)
-					TextBoxInput.Text = Text
-				end
-			end
-			
-			TextBoxInput.FocusLost:Connect(Input)Input()
-			
-			TextBoxInput.FocusLost:Connect(function()
-				CreateTween({Pencil, "ImageColor3", Color3.fromRGB(255, 255, 255), 0.2})
-			end)
-			TextBoxInput.Focused:Connect(function()
-				CreateTween({Pencil, "ImageColor3", Theme["Color Theme"], 0.2})
-			end)
-			
-			TextBox.OnChanging = false
-			function TextBox:Visible(...) Funcs:ToggleVisible(Button, ...) end
-			function TextBox:Destroy() Button:Destroy() end
-			return TextBox
-		end
-		function Tab:AddDiscordInvite(Configs)
-			local Title = Configs[1] or Configs.Name or Configs.Title or "Discord"
-			local Desc = Configs.Desc or Configs.Description or ""
-			local Logo = Configs[2] or Configs.Logo or ""
-			local Invite = Configs[3] or Configs.Invite or ""
-			
-			local InviteHolder = Create("Frame", Container, {
-				Size = UDim2.new(1, 0, 0, 80),
-				Name = "Option",
-				BackgroundTransparency = 1
-			})
-			
-			local InviteLabel = Create("TextLabel", InviteHolder, {
-				Size = UDim2.new(1, 0, 0, 15),
-				Position = UDim2.new(0, 5),
-				TextColor3 = Color3.fromRGB(40, 150, 255),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = "Left",
-				BackgroundTransparency = 1,
-				TextSize = 10,
-				Text = Invite
-			})
-			
-			local FrameHolder = InsertTheme(Create("Frame", InviteHolder, {
-				Size = UDim2.new(1, 0, 0, 65),
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 0, 1),
-				BackgroundColor3 = Theme["Color Hub 2"]
-			}), "Frame")Make("Corner", FrameHolder)
-			
-			local ImageLabel = Create("ImageLabel", FrameHolder, {
-				Size = UDim2.new(0, 30, 0, 30),
-				Position = UDim2.new(0, 7, 0, 7),
-				Image = Logo,
-				BackgroundTransparency = 1
-			})Make("Corner", ImageLabel, UDim.new(0, 4))Make("Stroke", ImageLabel)
-			
-			local LTitle = InsertTheme(Create("TextLabel", FrameHolder, {
-				Size = UDim2.new(1, -52, 0, 15),
-				Position = UDim2.new(0, 44, 0, 7),
-				Font = Enum.Font.GothamBold,
-				TextColor3 = Theme["Color Text"],
-				TextXAlignment = "Left",
-				BackgroundTransparency = 1,
-				TextSize = 10,
-				Text = Title
-			}), "Text")
-			
-			local LDesc = InsertTheme(Create("TextLabel", FrameHolder, {
-				Size = UDim2.new(1, -52, 0, 0),
-				Position = UDim2.new(0, 44, 0, 22),
-				TextWrapped = "Y",
-				AutomaticSize = "Y",
-				Font = Enum.Font.Gotham,
-				TextColor3 = Theme["Color Dark Text"],
-				TextXAlignment = "Left",
-				BackgroundTransparency = 1,
-				TextSize = 8,
-				Text = Desc
-			}), "DarkText")
-			
-			local JoinButton = Create("TextButton", FrameHolder, {
-				Size = UDim2.new(1, -14, 0, 16),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -7),
-				Text = "Join",
-				Font = Enum.Font.GothamBold,
-				TextSize = 12,
-				TextColor3 = Color3.fromRGB(220, 220, 220),
-				BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-			})Make("Corner", JoinButton, UDim.new(0, 5))
-			
-			local ClickDelay
-			JoinButton.Activated:Connect(function()
-				setclipboard(Invite)
-				if ClickDelay then return end
-				
-				ClickDelay = true
-				SetProps(JoinButton, {
-					Text = "Copied to Clipboard",
-					BackgroundColor3 = Color3.fromRGB(100, 100, 100),
-					TextColor3 = Color3.fromRGB(150, 150, 150)
-				})task.wait(5)
-				SetProps(JoinButton, {
-					Text = "Join",
-					BackgroundColor3 = Color3.fromRGB(50, 150, 50),
-					TextColor3 = Color3.fromRGB(220, 220, 220)
-				})ClickDelay = false
-			end)
-			
-			local DiscordInvite = {}
-			function DiscordInvite:Destroy() InviteHolder:Destroy() end
-			function DiscordInvite:Visible(...) Funcs:ToggleVisible(InviteHolder, ...) end
-			return DiscordInvite
-		end
-		return Tab
-	end
-	
-	CloseButton.Activated:Connect(Window.CloseBtn)
-	MinimizeButton.Activated:Connect(Window.MinimizeBtn)
-	return Window
-end
-
-print("[NOVA] 1/4 Libreria cargada")
-local novalib = redzlib
-print("[NOVA] 2/4 Creando ventana...")
-local Window = novalib:MakeWindow({
-	Title = "NOVA HUB : Blox Fruits",
-	SubTitle = "by NOVA",
-	SaveFolder = "NOVA HUB | Blox Fruits.lua",
-})
-
-print("[NOVA] 3/4 Ventana creada, cargando UI...")
-local AFKOptions = {}
-
---====================================================--
---  UI: DISCORD
---====================================================--
-local Discord = Window:MakeTab({"Discord", "Info"})
-Discord:AddDiscordInvite({
-	Name = "NOVA HUB | Community",
-	Description = "Join our discord community to receive information about the next update",
-	Logo = "rbxassetid://15298567397",
-	Invite = "https://discord.gg/7aR7kNVt4g",
-})
-
---====================================================--
---  UI: FARM
---====================================================--
-local MainFarm = Window:MakeTab({"Farm", "Home"})
-
-if Sea3 then
-	local AutoSea = Window:MakeTab({"Sea", "Waves"})
-	AutoSea:AddSection({"Kitsune"})
-	local KILabel = AutoSea:AddParagraph({"Kitsune Island : not spawn"})
-	AutoSea:AddToggle({Name = "Auto Kitsune Island", Callback = function(Value)
-		getgenv().AutoKitsuneIsland = Value; AutoKitsuneIsland()
-	end})
-	AutoSea:AddToggle({Name = "Auto Trade Azure Ember", Callback = function(Value)
-		getgenv().TradeAzureEmber = Value
-		task.spawn(function()
-			local Modules = ReplicatedStorage:WaitForChild("Modules", 9e9)
-			local Net = Modules:WaitForChild("Net", 9e9)
-			local KitsuneRemote = Net:WaitForChild("RF/KitsuneStatuePray", 9e9)
-			while getgenv().TradeAzureEmber do
-				task.wait(1)
-				KitsuneRemote:InvokeServer()
-			end
-		end)
-	end})
-	task.spawn(function()
-		local Map2 = Workspace:WaitForChild("Map", 9e9)
-		local Distance = "?"
-		task.spawn(function()
-			while task.wait() do
-				if Map2:FindFirstChild("KitsuneIsland") then
-					local plrPP = Player.Character and Player.Character.PrimaryPart
-					if plrPP then
-						Distance = tostring(math.floor((plrPP.Position - Map2.KitsuneIsland.WorldPivot.p).Magnitude / 3))
-					end
-				end
-			end
-		end)
-		while task.wait() do
-			if Map2:FindFirstChild("KitsuneIsland") then
-				KILabel:SetTitle("Kitsune Island : Spawned | Distance : " .. Distance)
-			else
-				KILabel:SetTitle("Kitsune Island : not Spawn")
-			end
-		end
-	end)
-	AutoSea:AddToggle({Name = "Auto Farm Sea", Callback = function(Value)
-		getgenv().AutoFarmSea = Value; AutoFarmSea()
-	end})
-	AutoSea:AddButton({Name = "Buy New Boat", Callback = function() BuyNewBoat() end})
-	AutoSea:AddSection({"Material"})
-	AutoSea:AddToggle({"Auto Wood Planks", false, function(Value)
-		getgenv().AutoWoodPlanks = Value
-		task.spawn(function()
-			local Map2 = Workspace:WaitForChild("Map", 9e9)
-			local BoatCastle = Map2:WaitForChild("Boat Castle", 9e9)
-			local function TreeModel()
-				for _, Model in pairs(BoatCastle["IslandModel"]:GetChildren()) do
-					if Model.Name == "Model" and Model:FindFirstChild("Tree") then return Model end
-				end
-			end
-			local function GetTree()
-				local Tree = TreeModel()
-				if Tree then
-					local Nearest = math.huge
-					local selected
-					for _, tree in pairs(Tree:GetChildren()) do
-						local plrPP = Player.Character and Player.Character.PrimaryPart
-						if tree and tree.PrimaryPart and tree.PrimaryPart.Anchored then
-							if plrPP and (plrPP.Position - tree.PrimaryPart.Position).Magnitude < Nearest then
-								Nearest = (plrPP.Position - tree.PrimaryPart.Position).Magnitude
-								selected = tree
-							end
-						end
-					end
-					return selected
-				end
-			end
-			local RandomEquip = ""
-			task.spawn(function()
-				while getgenv().AutoWoodPlanks do
-					if VerifyToolTip("Melee") then RandomEquip = "Melee"; task.wait(2) end
-					if VerifyToolTip("Blox Fruit") then RandomEquip = "Blox Fruit"; task.wait(3) end
-					if VerifyToolTip("Sword") then RandomEquip = "Sword"; task.wait(2) end
-					if VerifyToolTip("Gun") then RandomEquip = "Gun"; task.wait(2) end
-				end
-			end)
-			while getgenv().AutoWoodPlanks do
-				task.wait()
-				local Tree = GetTree()
-				if RandomEquip ~= "" then EquipToolName(RandomEquip) end
-				if Tree and Tree.PrimaryPart then
-					PlayerTP(Tree.PrimaryPart.CFrame)
-					local plrPP = Player.Character and Player.Character.PrimaryPart
-					if plrPP and (plrPP.Position - Tree.PrimaryPart.Position).Magnitude < 10 then
-						if getgenv().SkillZ then KeyboardPress("Z") end
-						if getgenv().SkillX then KeyboardPress("X") end
-						if getgenv().SkillC then KeyboardPress("C") end
-					end
-				end
-			end
-		end)
-	end})
-	AutoSea:AddSlider({"Boat Speed", 10, 200, 5, 50, function(Value)
-		getgenv().SeaBoatSpeed = Value
-	end})
-end
-
-if Sea3 and IsOwner then
-	local MirageTab = Window:MakeTab({"Race V4", ""})
-	MirageTab:AddToggle({"Auto Pull Lever", false, function(Value) end})
-	MirageTab:AddToggle({"Auto Stone Puzzle", false, function(Value) end})
-	MirageTab:AddSection({"Auto Mirage"})
-	MirageTab:AddToggle({"Auto Find Mirage", false, function(Value) end})
-	MirageTab:AddToggle({"Auto Gear Puzzle", false, function(Value)
-		getgenv().AutoMiragePuzzle = Value
-		local function GetGear() end
-		local function LookToMoon()
-			local MoonDirection = Lighting:GetMoonDirection()
-			local LookToPos = Camera.CFrame.p + MoonDirection * 100
-			Camera.CFrame = CFrame.lookAt(Camera.CFrame.p, LookToPos)
-		end
-		local Connection = RunService.Heartbeat:Connect(LookToMoon)
-		while getgenv().AutoMiragePuzzle do task.wait() end
-		if Connection then Connection:Disconnect() end
-	end})
-	MirageTab:AddSection({"Auto Race"})
-	MirageTab:AddToggle({"Auto Finish Trial", false, function(Value)
-		getgenv().AutoFinishTrial = Value
-		task.spawn(function()
-			local PlayerRace
-			task.spawn(function()
-				while getgenv().AutoFinishTrial do
-					task.wait()
-					PlayerRace = Player.Data.Race.Value
-				end
-			end)
-			while getgenv().AutoFinishTrial do
-				task.wait()
-				if PlayerRace and typeof(PlayerRace) == "string" then
-					if PlayerRace == "Cyborg" then
-						PlayerTP(CFrame.new(28654, 14898, -30))
-					elseif PlayerRace == "Ghoul" then
-						KillAura()
-					elseif PlayerRace == "Human" then
-						KillAura()
-					elseif PlayerRace == "Mink" then
-						for _, part in pairs(Workspace:GetDescendants()) do
-							if part.Name == "StartPoint" then PlayerTP(part.CFrame) end
-						end
-					elseif PlayerRace == "Skypiea" then
-						pcall(function()
-							for _, part in pairs(Workspace.Map.SkyTrial.Model:GetDescendants()) do
-								if part.Name == "snowisland_Cylinder.081" then PlayerTP(part.CFrame) end
-							end
-						end)
-					end
-				end
-			end
-		end)
-	end})
-end
-
-local QuestsTabs = Window:MakeTab({"Quests/Items", "Swords"})
-local FruitAndRaid = Window:MakeTab({"Fruit/Raid", "Cherry"})
-
-if PlayerLevel.Value < MaxLavel then
-	local StatsTab = Window:MakeTab({"Stats", "signal"})
-	local PointsSlider, Melee, Defense, Sword, Gun, DemonFruit = 1, false, false, false, false, false
-	local function AutoStats()
-		task.spawn(function()
-			local function AddStats(Stats)
-				if Player.Data.Points.Value >= 1 then
-					local Points = math.clamp(PointsSlider, 1, Player.Data.Points.Value)
-					FireRemote("AddPoint", Stats, Points)
-				end
-			end
-			while getgenv().AutoStats do
-				task.wait()
-				if Melee then AddStats("Melee") end
-				if Defense then AddStats("Defense") end
-				if Sword then AddStats("Sword") end
-				if Gun then AddStats("Gun") end
-				if DemonFruit then AddStats("Demon Fruit") end
-			end
-		end)
-	end
-	StatsTab:AddToggle({Name = "Auto Stats", Flag = "Stats/AutoStats", Callback = function(Value)
-		getgenv().AutoStats = Value; AutoStats()
-	end})
-	StatsTab:AddSlider({Name = "Select Points", Flag = "Stats/SelectPoints", Min = 1, Max = 100, Increase = 1, Default = 1, Callback = function(Value)
-		PointsSlider = Value
-	end})
-	StatsTab:AddSection({"Select Stats"})
-	StatsTab:AddToggle({Name = "Melee", Flag = "Stats/SelectMelee", Callback = function(Value) Melee = Value end})
-	StatsTab:AddToggle({Name = "Defense", Flag = "Stats/SelectDefense", Callback = function(Value) Defense = Value end})
-	StatsTab:AddToggle({Name = "Sword", Flag = "Stats/SelectSword", Callback = function(Value) Sword = Value end})
-	StatsTab:AddToggle({Name = "Gun", Flag = "Stats/SelectGun", Callback = function(Value) Gun = Value end})
-	StatsTab:AddToggle({Name = "Demon Fruit", Flag = "Stats/SelectDemonFruit", Callback = function(Value) DemonFruit = Value end})
-end
-
-local Teleport = Window:MakeTab({"Teleport", "Locate"})
-local Visual = Window:MakeTab({"Visual", "User"})
-local Shop = Window:MakeTab({"Shop", "ShoppingCart"})
-local Misc = Window:MakeTab({"Misc", "Settings"})
-
-MainFarm:AddDropdown({Name = "Farm Tool", Options = {"Melee", "Sword", "Blox Fruit"}, Default = {"Melee"}, Flag = "Main/FarmTool", Callback = function(Value)
-	getgenv().FarmTool = Value
-end})
-
-if PlayerLevel.Value >= MaxLavel and Sea3 then
-	MainFarm:AddToggle({Name = "Start Multi Farm < BETA >", Callback = function(Value)
-		table.foreach(AFKOptions, function(_, Val)
-			task.spawn(function() Val:Set(Value) end)
-		end)
-	end})
-end
-
-MainFarm:AddSection({"Farm"})
-MainFarm:AddToggle({"Auto Farm Level", false, function(Value)
-	getgenv().AutoFarm_Level = Value; AutoFarm_Level()
-end, Description = "Level Farm"})
-MainFarm:AddToggle({"Auto Farm Nearest", false, function(Value)
-	getgenv().AutoFarmNearest = Value; AutoFarmNearest()
-end})
-if Sea3 then
-	table.insert(AFKOptions, MainFarm:AddToggle({"Auto Pirates Sea", false, function(Value)
-		getgenv().AutoPiratesSea = Value; AutoPiratesSea()
-	end}))
-elseif Sea2 then
-	MainFarm:AddToggle({"Auto Factory", false, function(Value)
-		getgenv().AutoFactory = Value; AutoFactory()
-	end})
-end
-
-if Sea3 then
-	MainFarm:AddSection({"Bone"})
-	table.insert(AFKOptions, MainFarm:AddToggle({Name = "Auto Farm Bone", Callback = function(Value)
-		getgenv().AutoFarmBone = Value; AutoFarmBone()
-	end}))
-	table.insert(AFKOptions, MainFarm:AddToggle({Name = "Auto Hallow Scythe", Callback = function(Value)
-		getgenv().AutoSoulReaper = Value; AutoSoulReaper()
-	end}))
-	table.insert(AFKOptions, MainFarm:AddToggle({Name = "Auto Trade Bone", Callback = function(Value)
-		getgenv().AutoTradeBone = Value
-		while getgenv().AutoTradeBone do
-			task.wait()
-			FireRemote("Bones", "Buy", 1, 1)
-		end
-	end}))
-elseif Sea2 then
-	MainFarm:AddSection({"Ectoplasm"})
-	MainFarm:AddToggle({Name = "Auto Farm Ectoplasm", Callback = function(Value)
-		getgenv().AutoFarmEctoplasm = Value; AutoFarmEctoplasm()
-	end})
-end
-
-MainFarm:AddSection({"Chest"})
-MainFarm:AddToggle({Name = "Auto Chest < Tween >", Callback = function(Value)
-	getgenv().AutoChestTween = Value; AutoChestTween()
-end})
-MainFarm:AddToggle({Name = "Auto Chest < Bypass >", Callback = function(Value)
-	getgenv().AutoChestBypass = Value; AutoChestBypass()
-end})
-
-MainFarm:AddSection({"Bosses"})
-MainFarm:AddButton({Name = "Update Boss List", Callback = function()
-	pcall(function() UpdateBossList() end)
-end})
-local BossListT = {"Fasher", "Saber", "Magma Admiral", "Diamond", "Awakened Ice Admiral", "King of Desert", "Sweet Officer", "Darkbeard", "Order", "Tide Keeper", "Cursed Captain", "Stone Boss", "Deandre", "Diablo", "Urban", "Longma", "Cake Prince", "Dough King", "rip_indra True Form"}
-local BossList = MainFarm:AddDropdown({Name = "Boss List", Callback = function(Value)
-	getgenv().BossSelected = Value
-end})
-function UpdateBossList()
-	local NewOptions = {}
-	for _, NameBoss in pairs(BossListT) do
-		if VerifyNPC(NameBoss) then table.insert(NewOptions, NameBoss) end
-	end
-	BossList:Set(NewOptions, true)
-end
-UpdateBossList()
-MainFarm:AddToggle({Name = "Auto Farm Boss Selected", Callback = function(Value)
-	getgenv().AutoFarmBossSelected = Value; AutoFarmBossSelected()
-end})
-MainFarm:AddToggle({Name = "Auto Farm All Boss", Callback = function(Value)
-	getgenv().KillAllBosses = Value; KillAllBosses()
-end})
-MainFarm:AddToggle({Name = "Take Quest", Default = true, Callback = function(Value)
-	getgenv().TakeQuestBoss = Value
-end})
-MainFarm:AddButton({Name = "Server HOP", Callback = function() ServerHop() end})
-
-MainFarm:AddSection({"Material"})
-local MaterialList = {}
+-- Sea 1
 if Sea1 then
-	MaterialList = {"Angel Wings", "Leather + Scrap Metal", "Magma Ore", "Fish Tail"}
-elseif Sea2 then
-	MaterialList = {"Leather + Scrap Metal", "Magma Ore", "Mystic Droplet", "Radiactive Material", "Vampire Fang"}
-elseif Sea3 then
-	MaterialList = {"Leather + Scrap Metal", "Fish Tail", "Gunpowder", "Mini Tusk", "Conjured Cocoa", "Dragon Scale"}
-end
-MainFarm:AddDropdown({Name = "Material List", Options = MaterialList, Flag = "Material/Selected", Callback = function(Value)
-	getgenv().MaterialSelected = Value
-end})
-MainFarm:AddToggle({Name = "Auto Farm Material", Callback = function(Value)
-	getgenv().AutoFarmMaterial = Value; AutoFarmMaterial()
-end})
-
-MainFarm:AddSection({"Mastery"})
-MainFarm:AddSlider({Name = "Select Health", Min = 10, Max = 100, Default = 25, Callback = function(Value)
-	getgenv().HealthSkill = Value
-end})
-MainFarm:AddDropdown({Name = "Select Tool", Options = {"Blox Fruit"}, Default = {"Blox Fruit"}, Callback = function(Value)
-	getgenv().ToolMastery = Value
-end})
-MainFarm:AddToggle({Name = "Auto Farm Mastery", Callback = function(Value)
-	getgenv().AutoFarmMastery = Value; AutoFarmMastery()
-end})
-
-MainFarm:AddSection({"Skill"})
-MainFarm:AddToggle({Name = "AimBot Skill Enemie", Flag = "Sea/Aimbot", Default = true, Callback = function(Value)
-	getgenv().AimBotSkill = Value
-end})
-MainFarm:AddToggle({Name = "Skill Z", Flag = "Sea/Z", Default = true, Callback = function(Value)
-	getgenv().SkillZ = Value
-end})
-MainFarm:AddToggle({Name = "Skill X", Flag = "Sea/X", Default = true, Callback = function(Value)
-	getgenv().SkillX = Value
-end})
-MainFarm:AddToggle({Name = "Skill C", Flag = "Sea/C", Default = true, Callback = function(Value)
-	getgenv().SkillC = Value
-end})
-MainFarm:AddToggle({Name = "Skill V", Flag = "Sea/V", Default = true, Callback = function(Value)
-	getgenv().SkillV = Value
-end})
-MainFarm:AddToggle({Name = "Skill F", Flag = "Sea/F", Callback = function(Value)
-	getgenv().SkillF = Value
-end})
-
---====================================================--
---  UI: FRUIT / RAID
---====================================================--
-FruitAndRaid:AddSection({"Fruits"})
-local Fruit_BlackList = {}
-FruitAndRaid:AddToggle({Name = "Auto Store Fruits", Flag = "Fruits/AutoStore", Callback = function(Value)
-	getgenv().AutoStoreFruits = Value
-	task.spawn(function()
-		local Remote = ReplicatedStorage:WaitForChild("Remotes", 9e9):WaitForChild("CommF_", 9e9)
-		while getgenv().AutoStoreFruits do
-			task.wait()
-			for _, Fruit in pairs(Player.Backpack:GetChildren()) do
-				if not table.find(Fruit_BlackList, Fruit.Name) and Fruit:IsA("Tool") and Fruit:FindFirstChild("Fruit") then
-					if Remote:InvokeServer("StoreFruit", Get_Fruit(Fruit.Name), Fruit) ~= true then
-						table.insert(Fruit_BlackList, Fruit.Name)
-					end
-				end
-			end
-			if Player.Character then
-				for _, Fruit in pairs(Player.Character:GetChildren()) do
-					if not table.find(Fruit_BlackList, Fruit.Name) and Fruit:IsA("Tool") and Fruit:FindFirstChild("Fruit") then
-						if Remote:InvokeServer("StoreFruit", Get_Fruit(Fruit.Name), Fruit) ~= true then
-							table.insert(Fruit_BlackList, Fruit.Name)
-						end
-					end
-				end
-			end
-		end
-	end)
-end})
-table.insert(AFKOptions, FruitAndRaid:AddToggle({Name = "Teleport to Fruits", Flag = "Fruits/Teleport", Callback = function(Value)
-	getgenv().TeleportToFruit = Value
-	task.spawn(function()
-		while getgenv().TeleportToFruit do
-			task.wait()
-			if Configure("Fruit") then
-				getgenv().TeleportingToFruit = false
-			else
-				local Fruit = FruitFind()
-				if Fruit then
-					PlayerTP(Fruit.CFrame)
-					getgenv().TeleportingToFruit = true
-				else
-					getgenv().TeleportingToFruit = false
-				end
-			end
-		end
-	end)
-end}))
-FruitAndRaid:AddToggle({Name = "Auto Random Fruit", Flag = "Fruits/AutoRandom", Callback = function(Value)
-	getgenv().AutoRandomFruit = Value
-	task.spawn(function()
-		while getgenv().AutoRandomFruit do
-			task.wait(1)
-			FireRemote("Cousin", "Buy")
-		end
-	end)
-end})
-
-FruitAndRaid:AddSection({"Raid"})
-if Sea1 then
-	FruitAndRaid:AddParagraph({"Only on Sea 2 and 3"})
-elseif Sea2 or Sea3 then
-	local Raids_Chip = {}
-	local Raids = require(ReplicatedStorage.Raids)
-	table.foreach(Raids.advancedRaids, function(a, b) table.insert(Raids_Chip, b) end)
-	table.foreach(Raids.raids, function(a, b) table.insert(Raids_Chip, b) end)
-	FruitAndRaid:AddDropdown({Name = "Select Raid", Options = Raids_Chip, Flag = "Raid/SelectedChip", Callback = function(Value)
-		getgenv().SelectRaidChip = Value
-	end})
-	FruitAndRaid:AddToggle({Name = "Auto Farm Raid", Callback = function(Value)
-		getgenv().AutoFarmRaid = Value
-		task.spawn(function()
-			local Islands = Workspace:WaitForChild("_WorldOrigin", 9e9):WaitForChild("Locations", 9e9)
-			local function GetIsland(Island)
-				local plrChar = Player and Player.Character
-				local plrPP = plrChar and plrChar.PrimaryPart
-				for _, island in pairs(Islands:GetChildren()) do
-					if island and island.Name == Island and plrPP and (island.Position - plrPP.Position).Magnitude < 3000 then
-						return island
-					end
-				end
-			end
-			task.spawn(function()
-				while getgenv().AutoFarmRaid do
-					task.wait(0.5)
-					if not Configure("Raid") then
-						FireRemote("Awakener", "Check"); FireRemote("Awakener", "Awaken")
-					end
-				end
-			end)
-			task.spawn(function()
-				while getgenv().AutoFarmRaid do
-					task.wait(0.5)
-					if getgenv().SelectRaidChip == "Rumble" then
-						FireRemote("ThunderGodTalk", true)
-						FireRemote("ThunderGodTalk")
-					end
-				end
-			end)
-			task.spawn(function()
-				while getgenv().AutoFarmRaid do
-					task.wait()
-					if Configure("Raid") then
-						getgenv().FarmingRaid = false
-					else
-						if Player.PlayerGui.Main.Timer.Visible then EquipTool() end
-						local Island1 = GetIsland("Island 1")
-						local Island2 = GetIsland("Island 2")
-						local Island3 = GetIsland("Island 3")
-						local Island4 = GetIsland("Island 4")
-						local Island5 = GetIsland("Island 5")
-						if Island5 then
-							getgenv().FarmingRaid = true
-							PlayerTP(Island5.CFrame + Vector3.new(0, 70, 0))
-						elseif Island4 then
-							getgenv().FarmingRaid = true
-							PlayerTP(Island4.CFrame + Vector3.new(0, 70, 0))
-						elseif Island3 then
-							getgenv().FarmingRaid = true
-							PlayerTP(Island3.CFrame + Vector3.new(0, 70, 0))
-						elseif Island2 then
-							getgenv().FarmingRaid = true
-							PlayerTP(Island2.CFrame + Vector3.new(0, 70, 0))
-						elseif Island1 then
-							getgenv().FarmingRaid = true
-							PlayerTP(Island1.CFrame + Vector3.new(0, 70, 0))
-						else
-							getgenv().FarmingRaid = false
-						end
-					end
-				end
-			end)
-			while getgenv().AutoFarmRaid do
-				task.wait()
-				if not Configure("Raid") then
-					if not Player.PlayerGui.Main.Timer.Visible and VerifyTool("Special Microchip") then
-						if not GetIsland("Island 1") and not GetIsland("Island 2") and not GetIsland("Island 3") and not GetIsland("Island 4") and not GetIsland("Island 5") then
-							pcall(function()
-								if Sea2 then
-									fireclickdetector(Workspace.Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector)
-									repeat task.wait() until GetIsland("Island 1"); task.wait(1)
-								elseif Sea3 then
-									fireclickdetector(Workspace.Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector)
-									repeat task.wait() until GetIsland("Island 1"); task.wait(1)
-								end
-							end)
-						end
-					end
-				end
-			end
-		end)
-		getgenv().AutoKillAura = Value
-		AutoKillAura()
-	end})
-	FruitAndRaid:AddToggle({"Auto Buy Chip", false, function(Value)
-		getgenv().AutoBuyChip = Value
-		task.spawn(function()
-			while getgenv().AutoBuyChip do
-				task.wait()
-				if not VerifyTool("Special Microchip") then
-					FireRemote("RaidsNpc", "Select", getgenv().SelectRaidChip); task.wait(1)
-				end
-			end
-		end)
-	end})
+    Sea1:Separator("SEA 1")
+    Sea1:Toggle("Auto Saber", false, function(on) F.AutoSaber = on end)
+    Sea1:Toggle("Auto Saber Hop", false, function(on) F.AutoSaberHop = on end)
+    Sea1:Toggle("Auto Legendary Sword", false, function(on) F.AutoLegendary = on end)
+    Sea1:Toggle("Auto Legendary Sword Hop", false, function(on) F.AutoLegendaryHop = on end)
+    Sea1:Toggle("Auto Buddy Sword", false, function(on) F.AutoBuddy = on end)
+    Sea1:Toggle("Auto Buddy Sword Hop", false, function(on) F.AutoBuddyHop = on end)
+    Sea1:Toggle("Auto Order Sword", false, function(on) F.AutoOrder = on end)
+    Sea1:Toggle("Auto Order Sword Hop", false, function(on) F.AutoOrderHop = on end)
+    Sea1:Toggle("Auto Musketeer Hat", false, function(on) F.AutoMusketeer = on end)
 end
 
---====================================================--
---  UI: QUESTS (Sea 1 / 2 / 3)
---====================================================--
-if Sea1 then
-	QuestsTabs:AddSection({"Second Sea"})
-	QuestsTabs:AddToggle({Name = "Auto Second Sea", Callback = function(Value)
-		getgenv().AutoSecondSea = Value; AutoSecondSea()
-	end})
-	QuestsTabs:AddSection({"Saber"})
-	QuestsTabs:AddToggle({Name = "Auto Unlock Saber < Level +200 >", Callback = function(Value)
-		getgenv().AutoUnlockSaber = Value; AutoUnlockSaber()
-	end})
-	QuestsTabs:AddSection({"God Boss"})
-	QuestsTabs:AddToggle({Name = "Auto Pole V1", Callback = function(Value)
-		getgenv().AutoEnelBossPole = Value; AutoEnelBossPole()
-	end})
-	QuestsTabs:AddSection({"The Saw"})
-	QuestsTabs:AddToggle({Name = "Auto Saw Sword", Callback = function(Value)
-		getgenv().AutoSawBoss = Value; AutoSawBoss()
-	end})
-elseif Sea2 then
-	QuestsTabs:AddSection({"Third Sea"})
-	QuestsTabs:AddToggle({Name = "Auto Third Sea", Callback = function(Value)
-		getgenv().AutoThirdSea = Value; AutoThirdSea()
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Kill Don Swan", Callback = function(Value)
-		getgenv().AutoKillDonSwan = Value; AutoKillDonSwan()
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Don Swan Hop", Callback = function(Value)
-		getgenv().AutoDonSwanHop = Value
-	end})
-	QuestsTabs:AddSection({"Bartilo Quest"})
-	QuestsTabs:AddToggle({Name = "Auto Bartilo Quest", Callback = function(Value)
-		getgenv().AutoBartiloQuest = Value; AutoBartiloQuest()
-	end})
-	QuestsTabs:AddSection({"Rengoku"})
-	QuestsTabs:AddToggle({Name = "Auto Rengoku", Callback = function(Value)
-		getgenv().AutoRengoku = Value; AutoRengoku()
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Rengoku Hop", Callback = function(Value)
-		getgenv().AutoRengokuHop = Value
-	end})
-	QuestsTabs:AddSection({"Legendary Sword"})
-	QuestsTabs:AddToggle({"Auto Buy Legendary Sword", false, function(Value)
-		getgenv().AutoLegendarySword = Value
-		task.spawn(function()
-			while getgenv().AutoLegendarySword do
-				task.wait(0.5)
-				FireRemote("LegendarySwordDealer", "1")
-				FireRemote("LegendarySwordDealer", "2")
-				FireRemote("LegendarySwordDealer", "3")
-			end
-		end)
-	end, "Buy/LegendarySword"})
-	QuestsTabs:AddToggle({Name = "Auto Buy True Triple Katana", Flag = "Buy/TTK", Callback = function(Value)
-		getgenv().AutoTTK = Value
-		task.spawn(function()
-			while getgenv().AutoTTK do
-				task.wait()
-				FireRemote("MysteriousMan", "1")
-				FireRemote("MysteriousMan", "2")
-			end
-		end)
-	end})
-	QuestsTabs:AddSection({"Race"})
-	QuestsTabs:AddToggle({Name = "Auto Evo Race V2", Callback = function(Value)
-		getgenv().AutoRaceV2 = Value; AutoRaceV2()
-	end})
-	QuestsTabs:AddSection({"Cursed Captain"})
-	QuestsTabs:AddToggle({Name = "Auto Cursed Captain", Callback = function(Value)
-		getgenv().AutoCursedCaptain = Value; AutoCursedCaptain()
-	end})
-	QuestsTabs:AddSection({"Dark Beard"})
-	QuestsTabs:AddToggle({Name = "Auto Dark Beard", Callback = function(Value)
-		getgenv().AutoDarkbeard = Value; AutoDarkbeard()
-	end})
-	QuestsTabs:AddSection({"Law"})
-	QuestsTabs:AddToggle({Name = "Auto Buy Law Chip", Callback = function(Value)
-		getgenv().AutoBuyLawChip = Value
-		task.spawn(function()
-			while getgenv().AutoBuyLawChip do
-				task.wait()
-				if not VerifyNPC("Order") and not VerifyTool("Microchip") then
-					FireRemote("BlackbeardReward", "Microchip", "2")
-				end
-			end
-		end)
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Start Law Raid", Callback = function(Value)
-		getgenv().AutoStartLawRaid = Value
-		task.spawn(function()
-			while getgenv().AutoStartLawRaid do
-				task.wait()
-				if not VerifyNPC("Order") and VerifyTool("Microchip") then
-					pcall(function()
-						fireclickdetector(Workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector)
-					end)
-				end
-			end
-		end)
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Kill Law Boss", Callback = function(Value)
-		getgenv().AutoKillLawBoss = Value; AutoKillLawBoss()
-	end})
-elseif Sea3 then
-	QuestsTabs:AddSection({"Elite Hunter"})
-	local LabelElite = QuestsTabs:AddParagraph({"Elite Stats : not Spawn"})
-	local LabelElit3 = QuestsTabs:AddParagraph({"Elite Hunter progress : 0"})
-	task.spawn(function()
-		while task.wait() do
-			if VerifyNPC("Urban") or VerifyNPC("Deandre") or VerifyNPC("Diablo") then
-				LabelElite:SetTitle("Elite Stats : Spawned")
-			else
-				LabelElite:SetTitle("Elite Stats : not Spawn")
-			end
-		end
-	end)
-	if not IsOwner then
-		task.spawn(function()
-			while task.wait(1) do
-				LabelElit3:SetTitle("Elite Hunter progress : " .. FireRemote("EliteHunter", "Progress"))
-			end
-		end)
-	end
-	table.insert(AFKOptions, QuestsTabs:AddToggle({Name = "Auto Elite Hunter", Callback = function(Value)
-		getgenv().AutoEliteHunter = Value; AutoEliteHunter()
-	end}))
-	table.insert(AFKOptions, QuestsTabs:AddToggle({Name = "Auto Collect Yama < Need 30 >", Flag = "Collect/Yama", Callback = function(Value)
-		getgenv().AutoCollectYama = Value
-		task.spawn(function()
-			while getgenv().AutoCollectYama do
-				task.wait()
-				pcall(function()
-					if FireRemote("EliteHunter", "Progress") >= 30 then
-						fireclickdetector(Workspace.Map.Waterfall.SealedKatana.Handle.ClickDetector)
-					end
-				end)
-			end
-		end)
-	end}))
-	QuestsTabs:AddToggle({Name = "Auto Elite Hunter Hop", Callback = function(Value)
-		getgenv().AutoEliteHunterHop = Value
-	end})
-	QuestsTabs:AddSection({"Tushita"})
-	local LabelRipIndra = QuestsTabs:AddParagraph({"Rip Indra Stats : not Spawn"})
-	task.spawn(function()
-		while task.wait(0.5) do
-			if VerifyNPC("rip_indra True Form") then
-				LabelRipIndra:SetTitle("Rip Indra Stats : Spawned")
-			else
-				LabelRipIndra:SetTitle("Rip Indra Stats : not Spawn")
-			end
-		end
-	end)
-	QuestsTabs:AddToggle({Name = "Auto Tushita", Callback = function(Value)
-		getgenv().AutoTushita = Value
-		task.spawn(function()
-			local Map2 = Workspace:WaitForChild("Map", 9e9)
-			local Turtle = Map2:WaitForChild("Turtle", 9e9)
-			local QuestTorches = Turtle:WaitForChild("QuestTorches", 9e9)
-			local Active1, Active2, Active3, Active4, Active5 = false, false, false, false, false
-			while getgenv().AutoTushita do
-				task.wait()
-				if not Turtle:FindFirstChild("TushitaGate") then
-					local Enemie = Enemies:FindFirstChild("Longma")
-					if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-						PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-					else
-						PlayerTP(CFrame.new(-10218, 333, -9444))
-					end
-				elseif VerifyNPC("rip_indra True Form") then
-					if not VerifyTool("Holy Torch") then
-						PlayerTP(CFrame.new(5152, 142, 912))
-					else
-						local Torch1 = QuestTorches:FindFirstChild("Torch1")
-						local Torch2 = QuestTorches:FindFirstChild("Torch2")
-						local Torch3 = QuestTorches:FindFirstChild("Torch3")
-						local Torch4 = QuestTorches:FindFirstChild("Torch4")
-						local Torch5 = QuestTorches:FindFirstChild("Torch5")
-						local args1 = Torch1 and Torch1:FindFirstChild("Particles") and Torch1.Particles:FindFirstChild("PointLight") and not Torch1.Particles.PointLight.Enabled
-						local args2 = Torch2 and Torch2:FindFirstChild("Particles") and Torch2.Particles:FindFirstChild("PointLight") and not Torch2.Particles.PointLight.Enabled
-						local args3 = Torch3 and Torch3:FindFirstChild("Particles") and Torch3.Particles:FindFirstChild("PointLight") and not Torch3.Particles.PointLight.Enabled
-						local args4 = Torch4 and Torch4:FindFirstChild("Particles") and Torch4.Particles:FindFirstChild("PointLight") and not Torch4.Particles.PointLight.Enabled
-						local args5 = Torch5 and Torch5:FindFirstChild("Particles") and Torch5.Particles:FindFirstChild("PointLight") and not Torch5.Particles.PointLight.Enabled
-						if not Active1 and args1 then
-							PlayerTP(Torch1.CFrame)
-						elseif not Active2 and args2 then
-							PlayerTP(Torch2.CFrame); Active1 = true
-						elseif not Active3 and args3 then
-							PlayerTP(Torch3.CFrame); Active2 = true
-						elseif not Active4 and args4 then
-							PlayerTP(Torch4.CFrame); Active3 = true
-						elseif not Active5 and args5 then
-							PlayerTP(Torch5.CFrame); Active4 = true
-						else
-							Active5 = true
-						end
-					end
-				else
-					if VerifyTool("God's Chalice") then
-						EquipToolName("God's Chalice")
-						PlayerTP(CFrame.new(-5561, 314, -2663))
-					else
-						local NPC = "EliteBossVerify"
-						QuestVisible()
-						if VerifyQuest("Diablo") then NPC = "Diablo"
-						elseif VerifyQuest("Deandre") then NPC = "Deandre"
-						elseif VerifyQuest("Urban") then NPC = "Urban"
-						else task.spawn(function() FireRemote("EliteHunter") end) end
-						local EliteBoss = GetEnemies({NPC})
-						if EliteBoss and EliteBoss:FindFirstChild("HumanoidRootPart") then
-							PlayerTP(EliteBoss.HumanoidRootPart.CFrame + getgenv().FarmPos)
-							pcall(function() PlayerClick() ActiveHaki() EquipTool() end)
-						elseif not VerifyNPC("Deandre") and not VerifyNPC("Diablo") and not VerifyNPC("Urban") then
-							if getgenv().AutoTushitaHop then ServerHop() end
-						end
-					end
-				end
-			end
-		end)
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Tushita Hop", Callback = function(Value)
-		getgenv().AutoTushitaHop = Value
-	end})
-	QuestsTabs:AddSection({"Cake Prince + Dough King"})
-	local CakeLabel = QuestsTabs:AddParagraph({"Stats : 0"})
-	if not IsOwner then
-		task.spawn(function()
-			while task.wait(1) do
-				if VerifyNPC("Dough King") then
-					CakeLabel:SetTitle("Stats : Spawned | Dough King")
-				elseif VerifyNPC("Cake Prince") then
-					CakeLabel:SetTitle("Stats : Spawned | Cake Prince")
-				else
-					local EnemiesCake = FireRemote("CakePrinceSpawner", true)
-					CakeLabel:SetTitle("Stats : " .. string.gsub(tostring(EnemiesCake), "%D", ""))
-				end
-			end
-		end)
-	end
-	local CakePrinceToggle = QuestsTabs:AddToggle({"Auto Cake Prince", false, function(Value)
-		getgenv().AutoCakePrince = Value; AutoCakePrince()
-	end})
-	local DoughKingToggle = QuestsTabs:AddToggle({"Auto Dough King", false, function(Value)
-		getgenv().AutoDoughKing = Value; AutoDoughKing()
-	end})
-	CakePrinceToggle:Callback(function() DoughKingToggle:Set(false) end)
-	DoughKingToggle:Callback(function() CakePrinceToggle:Set(false) end)
-	QuestsTabs:AddSection({"Rip Indra"})
-	local ActiveButtonToggle = QuestsTabs:AddToggle({"Auto Active Button Haki Color", false, function(Value)
-		getgenv().RipIndraLegendaryHaki = Value
-		task.spawn(function()
-			while getgenv().RipIndraLegendaryHaki do
-				task.wait()
-				local plrChar = Player and Player.Character and Player.Character.PrimaryPart
-				if plrChar and (plrChar.Position - Vector3.new(-5415, 314, -2212)).Magnitude < 5 then
-					FireRemote("activateColor", "Pure Red")
-				elseif plrChar and (plrChar.Position - Vector3.new(-4972, 336, -3720)).Magnitude < 5 then
-					FireRemote("activateColor", "Snow White")
-				elseif plrChar and (plrChar.Position - Vector3.new(-5420, 1089, -2667)).Magnitude < 5 then
-					FireRemote("activateColor", "Winter Sky")
-				end
-			end
-		end)
-		task.spawn(function()
-			while getgenv().RipIndraLegendaryHaki do
-				task.wait()
-				if not getgenv().AutoFarm_Level and not getgenv().AutoFarmBone and not getgenv().AutoCakePrince then
-					if GetButton() then
-						PlayerTP(GetButton().CFrame)
-					elseif not GetButton() and not getgenv().AutoRipIndra then
-						PlayerTP(CFrame.new(-5119, 315, -2964))
-					end
-				end
-			end
-		end)
-	end})
-	local RipIndraToggle = QuestsTabs:AddToggle({"Auto Rip Indra", false, function(Value)
-		getgenv().AutoRipIndra = Value; AutoRipIndra()
-	end})
-	RipIndraToggle:Callback(function() ActiveButtonToggle:Set(false) end)
-	ActiveButtonToggle:Callback(function() RipIndraToggle:Set(false) end)
-	QuestsTabs:AddSection({"Musketeer Hat"})
-	QuestsTabs:AddToggle({Name = "Auto Musketeer Hat", Callback = function(Value)
-		getgenv().AutoMusketeerHat = Value; AutoMusketeerHat()
-	end})
-	QuestsTabs:AddButton({Name = "Server HOP", Callback = function() ServerHop() end})
-end
-
-if Sea2 or Sea3 then
-	QuestsTabs:AddSection({"Fighting Style"})
-	QuestsTabs:AddToggle({Name = "Auto Death Step", Callback = function(Value)
-		getgenv().AutoDeathStep = Value
-		task.spawn(function()
-			local MasteryBlackLeg = 0
-			local KeyFind = false
-			local function GetProxyNPC()
-				local Distance = math.huge
-				local NPC = nil
-				local plrChar = Player and Player.Character and Player.Character.PrimaryPart
-				for _, npc in pairs(Enemies:GetChildren()) do
-					if npc.Name == "Reborn Skeleton" or npc.Name == "Living Zombie" or npc.Name == "Demonic Soul" or npc.Name == "Posessed Mummy" or npc.Name == "Water Fighter" then
-						if plrChar and npc and npc:FindFirstChild("HumanoidRootPart") and (plrChar.Position - npc.HumanoidRootPart.Position).Magnitude <= Distance then
-							Distance = (plrChar.Position - npc.HumanoidRootPart.Position).Magnitude
-							NPC = npc
-						end
-					end
-				end
-				return NPC
-			end
-			while getgenv().AutoDeathStep do
-				task.wait()
-				if VerifyTool("Black Leg") then MasteryBlackLeg = GetToolLevel("Black Leg") end
-				if MasteryBlackLeg >= 400 and Sea3 then FireRemote("TravelDressrosa") end
-				if KeyFind then FireRemote("BuyDeathStep") end
-				if VerifyTool("Death Step") then
-					EquipToolName("Death Step")
-				elseif not VerifyTool("Black Leg") and MasteryBlackLeg < 400 then
-					FireRemote("BuyBlackLeg")
-				elseif VerifyTool("Black Leg") and MasteryBlackLeg < 400 then
-					EquipToolName("Black Leg")
-					local Enemie = GetProxyNPC()
-					if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-						PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() BringNPC(Enemie) end)
-					else
-						if Sea3 then PlayerTP(CFrame.new(-9513, 164, 5786))
-						else PlayerTP(CFrame.new(-3350, 282, -10527)) end
-					end
-				end
-			end
-		end)
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Electric Claw <BETA>", Callback = function(Value)
-		getgenv().AutoElectricClaw = Value
-		task.spawn(function()
-			local MasteryElectro = 0
-			local MasteryElectricClaw = 0
-			local function GetProxyNPC()
-				local Distance = math.huge
-				local NPC = nil
-				local plrChar = Player and Player.Character and Player.Character.PrimaryPart
-				for _, npc in pairs(Enemies:GetChildren()) do
-					if npc.Name == "Reborn Skeleton" or npc.Name == "Living Zombie" or npc.Name == "Demonic Soul" or npc.Name == "Posessed Mummy" or npc.Name == "Water Fighter" then
-						if plrChar and npc and npc:FindFirstChild("HumanoidRootPart") and (plrChar.Position - npc.HumanoidRootPart.Position).Magnitude <= Distance then
-							Distance = (plrChar.Position - npc.HumanoidRootPart.Position).Magnitude
-							NPC = npc
-						end
-					end
-				end
-				return NPC
-			end
-			while getgenv().AutoElectricClaw do
-				task.wait()
-				if VerifyTool("Electro") then MasteryElectro = GetToolLevel("Electro")
-				elseif VerifyTool("Electric Claw") then MasteryElectricClaw = GetToolLevel("Electric Claw") end
-				if MasteryElectro < 400 then
-					if not VerifyTool("Electro") then FireRemote("BuyElectro")
-					else EquipToolName("Electro") end
-				elseif MasteryElectricClaw < 600 then
-					if not VerifyTool("Electric Claw") then FireRemote("BuyElectricClaw")
-					else EquipToolName("Electric Claw") end
-				end
-				local Enemie = GetProxyNPC()
-				if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-					PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-					pcall(function() PlayerClick() ActiveHaki() BringNPC(Enemie) end)
-				else
-					if Sea3 then PlayerTP(CFrame.new(-9513, 164, 5786))
-					else PlayerTP(CFrame.new(-3350, 282, -10527)) end
-				end
-			end
-		end)
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Sharkman Karate", Callback = function(Value)
-		getgenv().AutoSharkmanKarate = Value
-		task.spawn(function()
-			local MasteryFishmanKarate = 0
-			local MasterySharkmanKarate = 0
-			local SharkmanStats = 0
-			task.spawn(function()
-				while getgenv().AutoSharkmanKarate do
-					task.wait()
-					SharkmanStats = FireRemote("BuySharkmanKarate", true)
-				end
-			end)
-			while getgenv().AutoSharkmanKarate do
-				task.wait()
-				if VerifyTool("Fishman Karate") then MasteryFishmanKarate = GetToolLevel("Fishman Karate")
-				elseif VerifyTool("Sharkman Karate") then MasterySharkmanKarate = GetToolLevel("Sharkman Karate") end
-				if SharkmanStats == 1 then
-					FireRemote("BuySharkmanKarate")
-				elseif VerifyTool("Sharkman Karate") then
-					EquipToolName("Sharkman Karate")
-					local Enemie = Enemies:FindFirstChild("Water Fighter")
-					if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-						PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() BringNPC(Enemie, true) end)
-					else
-						TweenNPCSpawn({CFrame.new(-3339, 290, -10412), CFrame.new(-3518, 290, -10419), CFrame.new(-3536, 290, -10607), CFrame.new(-3345, 280, -10667)}, "Water Fighter")
-					end
-				elseif VerifyTool("Water Key") and MasteryFishmanKarate >= 400 then
-					FireRemote("BuySharkmanKarate", true)
-				elseif not VerifyTool("Water Key") and MasteryFishmanKarate >= 400 then
-					local Enemie = Enemies:FindFirstChild("Water Fighter")
-					if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-						PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() EquipTool() BringNPC(Enemie, true) end)
-					else
-						TweenNPCSpawn({CFrame.new(-3339, 290, -10412), CFrame.new(-3518, 290, -10419), CFrame.new(-3536, 290, -10607), CFrame.new(-3345, 280, -10667)}, "Water Fighter")
-					end
-				elseif not VerifyTool("Fishman Karate") and MasteryFishmanKarate < 400 then
-					FireRemote("BuyFishmanKarate")
-				elseif VerifyTool("Fishman Karate") and MasteryFishmanKarate < 400 then
-					EquipToolName("Fishman Karate")
-					local Enemie = Enemies:FindFirstChild("Water Fighter")
-					if Enemie and Enemie:FindFirstChild("HumanoidRootPart") then
-						PlayerTP(Enemie.HumanoidRootPart.CFrame + getgenv().FarmPos)
-						pcall(function() PlayerClick() ActiveHaki() BringNPC(Enemie, true) end)
-					else
-						TweenNPCSpawn({CFrame.new(-3339, 290, -10412), CFrame.new(-3518, 290, -10419), CFrame.new(-3536, 290, -10607), CFrame.new(-3345, 280, -10667)}, "Water Fighter")
-					end
-				end
-			end
-		end)
-	end})
-end
-
-QuestsTabs:AddSection({"Haki Color"})
-table.insert(AFKOptions, QuestsTabs:AddToggle({
-	Name = "Auto Buy Haki Color",
-	Flag = "Buy/HakiColor",
-	Callback = function(Value)
-		getgenv().AutoBuyHakiColor = Value
-		task.spawn(function()
-			while getgenv().AutoBuyHakiColor do
-				task.wait(0.5)
-				pcall(function()
-					FireRemote("ColorsDealer", "1")
-					FireRemote("ColorsDealer", "2")
-				end)
-			end
-		end)
-	end
-}))
-if Sea3 then
-	QuestsTabs:AddToggle({Name = "Auto Rainbow Haki", Callback = function(Value)
-		getgenv().AutoRainbowHaki = Value; AutoRainbowHaki()
-	end})
-	QuestsTabs:AddToggle({Name = "Auto Rainbow Haki HOP", Callback = function(Value)
-		getgenv().RainbowHakiHop = Value
-	end})
-end
-
---====================================================--
---  UI: TELEPORT
---====================================================--
-Teleport:AddSection({"Teleport to Sea"})
-Teleport:AddButton({Name = "Teleport to Sea 1", Callback = function() FireRemote("TravelMain") end})
-Teleport:AddButton({Name = "Teleport to Sea 2", Callback = function() FireRemote("TravelDressrosa") end})
-Teleport:AddButton({Name = "Teleport to Sea 3", Callback = function() FireRemote("TravelZou") end})
-
-Teleport:AddSection({"Islands"})
-local IslandsList = {}
-if Sea1 then
-	IslandsList = {"WindMill", "Marine", "Middle Town", "Jungle", "Pirate Village", "Desert", "Snow Island", "MarineFord", "Colosseum", "Sky Island 1", "Sky Island 2", "Sky Island 3", "Prison", "Magma Village", "Under Water Island", "Fountain City"}
-elseif Sea2 then
-	IslandsList = {"The Cafe", "Frist Spot", "Dark Area", "Flamingo Mansion", "Flamingo Room", "Green Zone", "Zombie Island", "Two Snow Mountain", "Punk Hazard", "Cursed Ship", "Ice Castle", "Forgotten Island", "Ussop Island"}
-elseif Sea3 then
-	IslandsList = {"Mansion", "Port Town", "Great Tree", "Castle On The Sea", "Hydra Island", "Floating Turtle", "Haunted Castle", "Ice Cream Island", "Peanut Island", "Cake Island", "Candy Cane Island", "Tiki Outpost"}
-end
-Teleport:AddDropdown({Name = "Select Island", Options = IslandsList, Default = "", Callback = function(Value)
-	getgenv().TeleportIslandSelect = Value
-end})
-local TPToggle = Teleport:AddToggle({Name = "Teleport To Island", Callback = function(Value)
-	getgenv().TeleportToIsland = Value
-	task.spawn(function()
-		while getgenv().TeleportToIsland do
-			task.wait()
-			local Island = getgenv().TeleportIslandSelect
-			if Sea1 then
-				if Island == "Middle Town" then PlayerTP(CFrame.new(-688, 15, 1585))
-				elseif Island == "MarineFord" then PlayerTP(CFrame.new(-4810, 21, 4359))
-				elseif Island == "Marine" then PlayerTP(CFrame.new(-2728, 25, 2056))
-				elseif Island == "WindMill" then PlayerTP(CFrame.new(889, 17, 1434))
-				elseif Island == "Desert" then PlayerTP(CFrame.new(0, 0, 0))
-				elseif Island == "Snow Island" then PlayerTP(CFrame.new(1298, 87, -1344))
-				elseif Island == "Pirate Village" then PlayerTP(CFrame.new(-1173, 45, 3837))
-				elseif Island == "Jungle" then PlayerTP(CFrame.new(-1614, 37, 146))
-				elseif Island == "Prison" then PlayerTP(CFrame.new(4870, 6, 736))
-				elseif Island == "Under Water Island" then PlayerTP(CFrame.new(61164, 5, 1820))
-				elseif Island == "Colosseum" then PlayerTP(CFrame.new(-1535, 7, -3014))
-				elseif Island == "Magma Village" then PlayerTP(CFrame.new(-5290, 9, 8349))
-				elseif Island == "Sky Island 1" then PlayerTP(CFrame.new(-4814, 718, -2551))
-				elseif Island == "Sky Island 2" then PlayerTP(CFrame.new(-4652, 873, -1754))
-				elseif Island == "Sky Island 3" then PlayerTP(CFrame.new(-7895, 5547, -380))
-				elseif Island == "Fountain City" then PlayerTP(CFrame.new(0, 0, 0)) end
-			elseif Sea2 then
-				if Island == "The Cafe" then PlayerTP(CFrame.new(-382, 73, 290))
-				elseif Island == "Frist Spot" then PlayerTP(CFrame.new(-11, 29, 2771))
-				elseif Island == "Dark Area" then PlayerTP(CFrame.new(3494, 13, -3259))
-				elseif Island == "Flamingo Mansion" then PlayerTP(CFrame.new(-317, 331, 597))
-				elseif Island == "Flamingo Room" then PlayerTP(CFrame.new(2285, 15, 905))
-				elseif Island == "Green Zone" then PlayerTP(CFrame.new(-2258, 73, -2696))
-				elseif Island == "Zombie Island" then PlayerTP(CFrame.new(-5552, 194, -776))
-				elseif Island == "Two Snow Mountain" then PlayerTP(CFrame.new(752, 408, -5277))
-				elseif Island == "Punk Hazard" then PlayerTP(CFrame.new(-5897, 18, -5096))
-				elseif Island == "Cursed Ship" then PlayerTP(CFrame.new(919, 125, 32869))
-				elseif Island == "Ice Castle" then PlayerTP(CFrame.new(5505, 40, -6178))
-				elseif Island == "Forgotten Island" then PlayerTP(CFrame.new(-3050, 240, -10178))
-				elseif Island == "Ussop Island" then PlayerTP(CFrame.new(4816, 8, 2863)) end
-			elseif Sea3 then
-				if Island == "Mansion" then PlayerTP(CFrame.new(-12471, 374, -7551))
-				elseif Island == "Port Town" then PlayerTP(CFrame.new(-334, 7, 5300))
-				elseif Island == "Castle On The Sea" then PlayerTP(CFrame.new(-5073, 315, -3153))
-				elseif Island == "Hydra Island" then PlayerTP(CFrame.new(5756, 610, -282))
-				elseif Island == "Great Tree" then PlayerTP(CFrame.new(2681, 1682, -7190))
-				elseif Island == "Floating Turtle" then PlayerTP(CFrame.new(-12528, 332, -8658))
-				elseif Island == "Haunted Castle" then PlayerTP(CFrame.new(-9517, 142, 5528))
-				elseif Island == "Ice Cream Island" then PlayerTP(CFrame.new(-902, 79, -10988))
-				elseif Island == "Peanut Island" then PlayerTP(CFrame.new(-2062, 50, -10232))
-				elseif Island == "Cake Island" then PlayerTP(CFrame.new(-1897, 14, -11576))
-				elseif Island == "Candy Cane Island" then PlayerTP(CFrame.new(-1038, 10, -14076))
-				elseif Island == "Tiki Outpost" then PlayerTP(CFrame.new(-16224, 9, 439)) end
-			end
-		end
-	end)
-end})
-TPToggle:Callback(function(Value)
-	if Value then
-		local Mag = math.huge
-		repeat
-			task.wait()
-			local plrPP = Player.Character and Player.Character.PrimaryPart
-			if plrPP then Mag = (plrPP.Position - TeleportPos).Magnitude end
-		until not getgenv().TeleportToIsland or Mag < 15
-		TPToggle:Set(false)
-	end
-end)
-if Sea3 then
-	Teleport:AddSection({"Race V4"})
-	Teleport:AddButton({"Teleport To Temple of Time", function()
-		for i = 1, 5 do
-			task.wait()
-			Player.Character:SetPrimaryPartCFrame(CFrame.new(28286, 14897, 103))
-		end
-	end})
-end
-
---====================================================--
---  UI: MISC
---====================================================--
-Misc:AddSection({"Join Server"})
-local ServerId = ""
-Misc:AddTextBox({Name = "Input Job Id", Default = "", PlaceholderText = "Job ID", Callback = function(Value)
-	ServerId = Value
-end})
-Misc:AddButton({"Join Server", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/REDzHUB/Webhook/main/BloxFruits.lua"))():Teleport(ServerId)
-end})
-Misc:AddSection({"Configs"})
-Misc:AddSlider({"Farm Distance", 5, 30, 1, 20, function(Value)
-	getgenv().FarmPos = Vector3.new(0, Value or 15, Value or 10)
-	getgenv().FarmDistance = Value
-end, "Misc/FarmDistance"})
-Misc:AddSlider({"Tween Speed", 50, 300, 5, 170, function(Value)
-	getgenv().TweenSpeed = Value
-end, "Misc/TweenSpeed"})
-Misc:AddSlider({"Bring Mobs Distance", 50, 500, 10, 250, function(Value)
-	getgenv().BringMobsDistance = Value or 250
-end, "Misc/BringMobsDistance"})
-Misc:AddSlider({"Auto Click Delay", 0.15, 1, 0.01, 0.2, function(Value)
-	getgenv().AutoClickDelay = Value
-end, "Misc/AutoClickDelay"})
-Misc:AddToggle({"Fast Attack", true, function(Value)
-	getgenv().FastAttack = Value
-end, "Misc/FastAttack"})
-Misc:AddToggle({"Increase Attack Distance", true, function(Value)
-	getgenv().AttackDistance = Value
-	task.spawn(AttackDistance)
-end, "Misc/IncreaseAttackDistance"})
-Misc:AddToggle({"Auto Click", true, function(Value)
-	getgenv().AutoClick = Value
-end, "Misc/AutoClick"})
-Misc:AddToggle({"Bring Mobs", true, function(Value)
-	getgenv().BringMobs = Value
-end, "Misc/BringMobs"})
-Misc:AddToggle({"Auto Haki", true, function(Value)
-	getgenv().AutoHaki = Value
-end, "Misc/AutoHaki"})
-
-Misc:AddSection({"Codes"})
-Misc:AddButton({Name = "Redeem all Codes", Callback = function()
-	local Codes = {"REWARDFUN", "Chandler", "NEWTROLL", "KITT_RESET", "Sub2CaptainMaui", "DEVSCOOKING", "kittgaming", "Sub2Fer999", "Enyu_is_Pro", "Magicbus", "JCWK", "Starcodeheo", "Bluxxy", "fudd10_v2", "SUB2GAMERROBOT_EXP1", "Sub2NoobMaster123", "Sub2UncleKizaru", "Sub2Daigrock", "Axiore", "TantaiGaming", "StrawHatMaine", "Sub2OfficialNoobie", "Fudd10", "Bignews", "TheGreatAce", "DRAGONABUSE", "SECRET_ADMIN", "ADMIN_TROLL", "STAFFBATTLE", "ADMIN_STRENGTH", "JULYUPDATE_RESET", "NOOB_REFUND", "15B_BESTBROTHERS", "CINCODEMAYO_BOOST", "ADMINGIVEAWAY", "GAMER_ROBOT_1M", "SUBGAMERROBOT_RESET", "SUB2GAMERROBOT_RESET1", "GAMERROBOT_YT", "TY_FOR_WATCHING", "EXP_5B", "RESET_5B", "UPD16", "3BVISITS", "2BILLION", "UPD15", "THIRDSEA", "1MLIKES_RESET", "UPD14", "1BILLION", "ShutDownFix2", "XmasExp", "XmasReset", "Update11", "PointsReset", "Update10", "Control", "SUB2OFFICIALNOOBIE", "AXIORE", "BIGNEWS", "BLUXXY", "CHANDLER", "ENYU_IS_PRO", "FUDD10", "FUDD10_V2", "KITTGAMING", "MAGICBUS", "STARCODEHEO", "STRAWHATMAINE", "SUB2CAPTAINMAUI", "SUB2DAIGROCK", "SUB2FER999", "SUB2NOOBMASTER123", "SUB2UNCLEKIZARU", "TANTAIGAMING", "THEGREATACE", "CONTROL", "UPDATE11", "XMASEXP", "Colosseum"}
-	for _, code in pairs(Codes) do
-		task.spawn(function() ReplicatedStorage.Remotes.Redeem:InvokeServer(code) end)
-	end
-end})
-
-Misc:AddSection({"Team"})
-Misc:AddButton({"Join Pirates Team", function() FireRemote("SetTeam", "Pirates") end})
-Misc:AddButton({"Join Marines Team", function() FireRemote("SetTeam", "Marines") end})
-
-Misc:AddSection({"Menu"})
-Misc:AddButton({"Devil Fruit Shop", function()
-	FireRemote("GetFruits")
-	Player.PlayerGui.Main.FruitShop.Visible = true
-end})
-Misc:AddButton({"Titles", function()
-	FireRemote("getTitles")
-	Player.PlayerGui.Main.Titles.Visible = true
-end})
-Misc:AddButton({"Haki Color", function()
-	Player.PlayerGui.Main.Colors.Visible = true
-end})
-
-Misc:AddSection({"Visual"})
-Misc:AddButton({"Remove Fog", function()
-	local LightingLayers, Sky = Lighting:FindFirstChild("LightingLayers"), Lighting:FindFirstChild("Sky")
-	if Sky then Sky:Destroy() end
-	if LightingLayers then LightingLayers:Destroy() end
-end})
-
-Misc:AddSection({"More FPS"})
-Misc:AddToggle({"Remove Damage", true, function(Value)
-	ReplicatedStorage.Assets.GUI.DamageCounter.Enabled = not Value
-end, "Misc/RemoveDamage"})
-table.insert(AFKOptions, Misc:AddToggle({"Remove Notifications", false, function(Value)
-	Player.PlayerGui.Notifications.Enabled = not Value
-end, "Misc/RemoveNotifications"}))
-
-Misc:AddSection({"Others"})
-Misc:AddToggle({"Walk On Water", true, function(Value)
-	getgenv().WalkOnWater = Value
-	task.spawn(function()
-		local Map2 = Workspace:WaitForChild("Map", 9e9)
-		while getgenv().WalkOnWater do
-			task.wait(0.1)
-			Map2:WaitForChild("WaterBase-Plane", 9e9).Size = Vector3.new(1000, 113, 1000)
-		end
-		Map2:WaitForChild("WaterBase-Plane", 9e9).Size = Vector3.new(1000, 80, 1000)
-	end)
-end, "Misc/WalkOnWater"})
-Misc:AddToggle({"Anti AFK", true, function(Value)
-	getgenv().AntiAFK = Value
-	task.spawn(function()
-		while getgenv().AntiAFK do
-			VirtualUser:CaptureController()
-			VirtualUser:ClickButton1(Vector2.new(math.huge, math.huge))
-			task.wait(600)
-		end
-	end)
-end, "Misc/AntiAFK"})
-
---====================================================--
---  UI: SHOP
---====================================================--
-Shop:AddSection({"Frags"})
-Shop:AddButton({"Race Rerol", function()
-	FireRemote("BlackbeardReward", "Reroll", "1")
-	FireRemote("BlackbeardReward", "Reroll", "2")
-end})
-Shop:AddButton({"Reset Stats", function()
-	FireRemote("BlackbeardReward", "Refund", "1")
-	FireRemote("BlackbeardReward", "Refund", "2")
-end})
-Shop:AddSection({"Fighting Style"})
-Shop:AddButton({"Buy Black Leg", function() FireRemote("BuyBlackLeg") end})
-Shop:AddButton({"Buy Electro", function() FireRemote("BuyElectro") end})
-Shop:AddButton({"Buy Fishman Karate", function() FireRemote("BuyFishmanKarate") end})
-Shop:AddButton({"Buy Dragon Claw", function()
-	FireRemote("BlackbeardReward", "DragonClaw", "1")
-	FireRemote("BlackbeardReward", "DragonClaw", "2")
-end})
-Shop:AddButton({"Buy Superhuman", function() FireRemote("BuySuperhuman") end})
-Shop:AddButton({"Buy Death Step", function() FireRemote("BuyDeathStep") end})
-Shop:AddButton({"Buy Sharkman Karate", function() FireRemote("BuySharkmanKarate") end})
-Shop:AddButton({"Buy Electric Claw", function() FireRemote("BuyElectricClaw") end})
-Shop:AddButton({"Buy Dragon Talon", function() FireRemote("BuyDragonTalon") end})
-Shop:AddButton({"Buy GodHuman", function() FireRemote("BuyGodhuman") end})
-Shop:AddButton({"Buy Sanguine Art", function() FireRemote("BuySanguineArt") end})
-Shop:AddSection({"Ability Teacher"})
-Shop:AddButton({"Buy Geppo", function() FireRemote("BuyHaki", "Geppo") end})
-Shop:AddButton({"Buy Buso", function() FireRemote("BuyHaki", "Buso") end})
-Shop:AddButton({"Buy Soru", function() FireRemote("BuyHaki", "Soru") end})
-Shop:AddSection({"Sword"})
-Shop:AddButton({"Buy Katana", function() FireRemote("BuyItem", "Katana") end})
-Shop:AddButton({"Buy Cutlass", function() FireRemote("BuyItem", "Cutlass") end})
-Shop:AddButton({"Buy Dual Katana", function() FireRemote("BuyItem", "Dual Katana") end})
-Shop:AddButton({"Buy Iron Mace", function() FireRemote("BuyItem", "Iron Mace") end})
-Shop:AddButton({"Buy Triple Katana", function() FireRemote("BuyItem", "Triple Katana") end})
-Shop:AddButton({"Buy Pipe", function() FireRemote("BuyItem", "Pipe") end})
-Shop:AddButton({"Buy Dual-Headed Blade", function() FireRemote("BuyItem", "Dual-Headed Blade") end})
-Shop:AddButton({"Buy Soul Cane", function() FireRemote("BuyItem", "Soul Cane") end})
-Shop:AddButton({"Buy Bisento", function() FireRemote("BuyItem", "Bisento") end})
-Shop:AddSection({"Gun"})
-Shop:AddButton({"Buy Musket", function() FireRemote("BuyItem", "Musket") end})
-Shop:AddButton({"Buy Slingshot", function() FireRemote("BuyItem", "Slingshot") end})
-Shop:AddButton({"Buy Flintlock", function() FireRemote("BuyItem", "Flintlock") end})
-Shop:AddButton({"Buy Refined Slingshot", function() FireRemote("BuyItem", "Refined Slingshot") end})
-Shop:AddButton({"Buy Refined Flintlock", function() FireRemote("BuyItem", "Refined Flintlock") end})
-Shop:AddButton({"Buy Cannon", function() FireRemote("BuyItem", "Cannon") end})
-Shop:AddButton({"Buy Kabucha", function()
-	FireRemote("BlackbeardReward", "Slingshot", "1")
-	FireRemote("BlackbeardReward", "Slingshot", "2")
-end})
-Shop:AddSection({"Accessories"})
-Shop:AddButton({"Buy Black Cape", function() FireRemote("BuyItem", "Black Cape") end})
-Shop:AddButton({"Buy Swordsman Hat", function() FireRemote("BuyItem", "Swordsman Hat") end})
-Shop:AddButton({"Buy Tomoe Ring", function() FireRemote("BuyItem", "Tomoe Ring") end})
-Shop:AddSection({"Race"})
-Shop:AddButton({"Ghoul Race", function() FireRemote("Ectoplasm", "Change", 4) end})
-Shop:AddButton({"Cyborg Race", function() FireRemote("CyborgTrainer", "Buy") end})
-
---====================================================--
---  UI: VISUAL
---====================================================--
-local NotifiFruits = false
-local NotifiTime = 15
-Workspace.ChildAdded:Connect(function(part)
-	if NotifiFruits then
-		if part:IsA("Tool") or string.find(part.Name, "Fruit") then
-			novalib:MakeNotify({
-				Name = "Fruit Notifier",
-				Text = "The fruit '" .. part.Name .. "' Spawned on the Map",
-				Time = NotifiTime,
-			})
-		end
-	end
-end)
-Visual:AddSection({"Notifications"})
-Visual:AddSlider({Name = "Nofication Time", Max = 120, Min = 5, Increase = 1, Default = 15, Callback = function(Value)
-	NotifiTime = Value
-end, Flag = "Notify/Time"})
-Visual:AddToggle({Name = "Fruit Spawn", Callback = function(Value)
-	NotifiFruits = Value
-end, Flag = "Notify/Fruit"})
-Visual:AddSection({"ESP"})
+-- Sea 2
 if Sea2 then
-	Visual:AddToggle({Name = "ESP Flowers", Callback = function(Value)
-		getgenv().EspFlowers = Value; EspFlowers()
-	end})
-end
-Visual:AddToggle({Name = "ESP Players", Callback = function(Value)
-	getgenv().EspPlayer = Value; EspPlayer()
-end})
-Visual:AddToggle({Name = "ESP Fruits", Callback = function(Value)
-	getgenv().EspFruits = Value; EspFruits()
-end, Flag = "ESP/Fruits"})
-Visual:AddToggle({Name = "ESP Chests", Callback = function(Value)
-	getgenv().EspChests = Value; EspChests()
-end})
-Visual:AddToggle({Name = "ESP Islands", Callback = function(Value)
-	getgenv().EspIslands = Value; EspIslands()
-end})
-
-if IsOwner then
-	Visual:AddSection({"Fruits"})
-	Visual:AddButton({"Rain Fruit", function(value)
-		for _, Fruit in pairs(game:GetObjects("rbxassetid://14759368201")[1]:GetChildren()) do
-			Fruit.Parent = Map
-			Fruit:MoveTo(Player.Character.PrimaryPart.Position + Vector3.new(math.random(-50, 50), 80, math.random(-50, 50)))
-			Fruit:WaitForChild("Handle").Touched:Connect(function(part)
-				if part.Parent:FindFirstChild("Humanoid") then
-					Fruit.Parent = Players[part.Parent.Name].Backpack
-				end
-			end)
-			pcall(function()
-				Fruit.Fruit["AnimationController"]:LoadAnimation(Fruit.Fruit.Idle):Play()
-			end)
-		end
-	end})
-	Visual:AddButton({"Bring Fruits", function()
-		for _, Fruit in pairs(Map:GetChildren()) do
-			if Fruit:IsA("Tool") or Fruit.Name:find("Fruit") then
-				Fruit.Parent = Player.Backpack
-			end
-		end
-	end})
+    Sea2:Separator("SEA 2")
+    Sea2:Toggle("Auto Swan Glasses", false, function(on) F.AutoSwan = on end)
+    Sea2:Toggle("Auto Swan Glasses Hop", false, function(on) F.AutoSwanHop = on end)
+    Sea2:Toggle("Auto Farm Observation", false, function(on) F.AutoObservationFarm = on end)
+    Sea2:Toggle("Auto Farm Observation Hop", false, function(on) F.AutoObservationHop = on end)
+    Sea2:Toggle("Auto Rengoku", false, function(on) F.AutoRengoku = on end)
+    Sea2:Toggle("Auto Enchancement Colour", false, function(on) F.AutoEnhance = on end)
+    Sea2:Toggle("Auto Enchancement Hop", false, function(on) F.AutoEnhanceHop = on end)
 end
 
-Visual:AddSection({"Fake"})
-Visual:AddParagraph({"Fake Stats"})
-Visual:AddTextBox({Name = "Fake Defense", Default = "", PlaceholderText = "Defense", Callback = function(Value)
-	Player.Data.Stats.Defense.Level.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Fruit", Default = "", PlaceholderText = "Fruit", Callback = function(Value)
-	Player.Data.Stats["Demon Fruit"].Level.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Gun", Default = "", PlaceholderText = "Gun", Callback = function(Value)
-	Player.Data.Stats.Gun.Level.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Melee", Default = "", PlaceholderText = "Melee", Callback = function(Value)
-	Player.Data.Stats.Melee.Level.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Sword", Default = "", PlaceholderText = "Sword", Callback = function(Value)
-	Player.Data.Stats.Sword.Level.Value = Value
-end})
-Visual:AddParagraph({"Fake Mode"})
-Visual:AddTextBox({Name = "Fake Level", Default = "", PlaceholderText = "Level", Callback = function(Value)
-	PlayerLevel.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Points", Default = "", PlaceholderText = "Points", Callback = function(Value)
-	Player.Data.Points.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Bounty", Default = "", PlaceholderText = "Bounty", Callback = function(Value)
-	Player.leaderstats["Bounty/Honor"].Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Energy", Default = "", PlaceholderText = "Energy", Callback = function(Value)
-	local plrEnergy = Player and Player.Character and Player.Character:FindFirstChild("Energy")
-	if plrEnergy then
-		plrEnergy.Max = Value
-		plrEnergy.Value = Value
-	end
-end})
-Visual:AddTextBox({Name = "Fake Health", Default = "", PlaceholderText = "Health", Callback = function(Value)
-	local plrHealth = Player and Player.Character and Player.Character:FindFirstChild("Humanoid")
-	if plrHealth then
-		plrHealth.MaxHealth = Value
-		plrHealth.Health = Value
-	end
-end})
-Visual:AddTextBox({Name = "Fake Money", Default = "", PlaceholderText = "Money", Callback = function(Value)
-	Player.Data.Beli.Value = Value
-end})
-Visual:AddTextBox({Name = "Fake Fragments", Default = "", PlaceholderText = "Fragments", Callback = function(Value)
-	Player.Data.Fragments.Value = Value
-end})
+-- Sea 3
+if Sea3 then
+    Sea3:Separator("SEA 3")
+    Sea3:Toggle("Auto Hallow Scythe", false, function(on) F.AutoHallow = on end)
+    Sea3:Toggle("Auto Hallow Scythe Hop", false, function(on) F.AutoHallowHop = on end)
+    Sea3:Toggle("Auto Farm Bone", false, function(on) F.AutoBone = on end)
+    Sea3:Toggle("Auto Random Surprise", false, function(on) F.AutoRandomBone = on end)
+end
 
---====================================================--
---  ESP STUBS (para que los toggles no rompan)
---====================================================--
-function EspFlowers() end
-function EspPlayer() end
-function EspFruits() end
-function EspChests() end
-function EspIslands() end
+-- Devil Fruits
+local Fruits = Hub.Tab("Fruits")
+Fruits:Separator("FRUITS")
+Fruits:Toggle("Auto Buy Fruit Sniper", false, function(on) F.AutoBuyFruit = on end)
+Fruits:Toggle("Auto Eat Fruit", false, function(on) F.AutoEatFruit = on end)
+Fruits:Toggle("Auto Eat Fruit Hop", false, function(on) F.AutoEatFruitHop = on end)
+Fruits:Toggle("Auto Random Fruit", false, function(on) F.AutoRandomFruit = on end)
+Fruits:Toggle("Auto Drop Fruit", false, function(on) F.AutoDropFruit = on end)
+Fruits:Toggle("Auto Store Fruit", false, function(on) F.AutoStoreFruit = on end)
+Fruits:Toggle("Grab Fruit", false, function(on) F.GrabFruit = on end)
+Fruits:Toggle("Bring All Fruit", false, function(on) F.BringAllFruit = on end)
+Fruits:Dropdown("Select Fruit", {"Dragon", "Kitsune", "Rumble", "Quake", "Light", "Dark", "Love", "Venom", "Buddha", "Flame", "Ice", "Magma", "Diamond", "Ghost", "Rubber", "Barrier", "Phoenix", "Dough", "Spider", "Tiger", "Blizzard", "Sound", "Portal", "Gravity", "Control", "Yeti", "Mammoth", "Shadow", "Fish", "Lucky", "Dragon"}, function(v) F.SelectFruit = v end)
 
---====================================================--
---  FINAL
---====================================================--
-print("[NOVA] 4/4 NOVA HUB CARGADO OK")
-task.spawn(function()
-	local EffectContainer = ReplicatedStorage:WaitForChild("Effect", 9e9):WaitForChild("Container", 9e9)
-	RunService.RenderStepped:Connect(function()
-		local DeathEffect = EffectContainer:FindFirstChild("Death")
-		if DeathEffect then DeathEffect:Destroy() end
-	end)
-	if hookfunction then hookfunction(error, function() end) end
-	if hookfunction then hookfunction(warn, function() end) end
+-- ============================================================
+--  UN SOLO BUCLE
+-- ============================================================
+local tickAcc = 0
+RunService.Heartbeat:Connect(function(dt)
+    tickAcc = tickAcc + dt
+    local slow = tickAcc > 0.25
+    if slow then tickAcc = 0 end
+    pcall(function()
+        local hrp, hum = HRP(), Hum()
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        if sethiddenproperty then
+            pcall(function() sethiddenproperty(LP, "SimulationRadius", 100) end)
+        end
+
+        if F.NoClip then
+            pcall(function()
+                for _, p in next, Char():GetDescendants() do
+                    if p:IsA("BasePart") then p.CanCollide = false end
+                end
+            end)
+        end
+
+        if F.InfEnergy then
+            pcall(function()
+                local e = LP.Character:FindFirstChild("Energy")
+                if e then e.Value = 100 end
+            end)
+        end
+
+        if F.AutoHaki then Hub.Haki() end
+
+        -- Auto Farm
+        if F.AutoFarm then
+            local q = CheckQuest()
+            if q then
+                local mob = Hub.FindMob(q[3])
+                if F.AutoQuest and not LP.Data:FindFirstChild("Quest") then
+                    Hub.TP(q[6], 300)
+                    Call("StartQuest", q[4], q[5])
+                end
+                if mob then
+                    if F.BringMob then Hub.BringMob(mob, F.BringDist or 4) end
+                    if F.FastAttack then Hub.FastAttack(mob, F.FastSpeed or 5)
+                    else Hub.TP(mob.HumanoidRootPart.CFrame, 300); Attack(mob) end
+                elseif q[7] then
+                    Call("requestEntrance", q[7])
+                end
+            end
+        end
+
+        if F.AutoBoss then
+            local boss = Hub.Enemies()[1]
+            if boss then
+                if F.BringMob then Hub.BringMob(boss, F.BringDist or 4) end
+                if F.FastAttack then Hub.FastAttack(boss, F.FastSpeed or 5)
+                else Hub.TP(boss.HumanoidRootPart.CFrame, 300) end
+            end
+        end
+
+        if F.KillAura then
+            for _, m in next, Hub.Enemies() do
+                local mhrp = m:FindFirstChild("HumanoidRootPart")
+                if mhrp and (mhrp.Position - hrp.Position).Magnitude <= (F.KillAuraRange or 15) then
+                    Attack(m)
+                end
+            end
+        end
+
+        if F.AutoBounty then
+            for _, pl in next, Players:GetPlayers() do
+                if pl ~= LP and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+                and pl.Character.Humanoid.Health > 0 then
+                    Hub.TP(pl.Character.HumanoidRootPart.CFrame, 300)
+                    Attack(pl.Character)
+                    break
+                end
+            end
+        end
+
+        if F.AutoEatFruit then
+            local tool = Char():FindFirstChildOfClass("Tool")
+            if tool and tool:FindFirstChild("Eat") then
+                pcall(function() tool.Eat:FireServer() end)
+            end
+        end
+
+        if F.AutoStoreFruit then
+            pcall(function() Call("StoreFruit", true) end)
+        end
+
+        if F.GrabFruit then
+            for _, f in next, Workspace:GetChildren() do
+                if f:IsA("Tool") and f:FindFirstChild("Handle") then
+                    Hub.TP(f.Handle.CFrame, 300)
+                    if firetouchinterest then
+                        pcall(function() firetouchinterest(hrp, f.Handle, true) end)
+                        pcall(function() firetouchinterest(hrp, f.Handle, false) end)
+                    end
+                end
+            end
+        end
+
+        if F.AutoEatFruitHop and slow then Hub.Hop() end
+        if F.AutoAllBossHop and slow and not Hub.Enemies()[1] then Hub.Hop() end
+        if F.AutoBountyHop and slow then Hub.Hop() end
+    end)
 end)
+
+-- ESP (un solo sistema)
+local ESPs = {}
+local function ESP(obj, color, name)
+    if ESPs[obj] then return end
+    local h = Instance.new("Highlight")
+    h.FillColor = color or Color3.fromRGB(255, 60, 60)
+    h.OutlineColor = Color3.new(1, 1, 1)
+    h.Parent = obj
+    ESPs[obj] = h
+end
+local function ClearESP(flag)
+    for obj, h in next, ESPs do
+        if not obj:IsDescendantOf(Workspace) then ESPs[obj] = nil end
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        if F.ESPPlayer then
+            for _, pl in next, Players:GetPlayers() do
+                if pl ~= LP and pl.Character then ESP(pl.Character, Color3.fromRGB(255, 60, 60), pl.Name) end
+            end
+        end
+        if F.ESPFruit then
+            for _, f in next, Workspace:GetChildren() do
+                if f:IsA("Tool") then ESP(f.Handle, Color3.fromRGB(255, 200, 0)) end
+            end
+        end
+        if F.ESPChest then
+            for _, c in next, Workspace:GetDescendants() do
+                if c.Name == "Chest" then ESP(c, Color3.fromRGB(0, 200, 255)) end
+            end
+        end
+        if F.ESPFlower then
+            for _, c in next, Workspace:GetDescendants() do
+                if c.Name == "Flower" then ESP(c, Color3.fromRGB(200, 0, 200)) end
+            end
+        end
+        if F.ESPIsland then
+            for _, c in next, Workspace:GetDescendants() do
+                if c.Name == "Island" then ESP(c, Color3.fromRGB(0, 255, 100)) end
+            end
+        end
+        if F.HighlightMode then
+            for _, m in next, Hub.Enemies() do ESP(m, CONFIG.Accent) end
+        end
+    end)
+end)
+
+Notify(CONFIG.Name, "Cargado · Sea " .. SEA .. " · Tecla: " .. CONFIG.ToggleKey.Name)
