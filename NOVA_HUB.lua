@@ -914,3 +914,253 @@ RunService.Heartbeat:Connect(function()
 end)
 
 Notify(CONFIG.Name, "Cargado · Sea " .. SEA .. " · Tecla: " .. CONFIG.ToggleKey.Name)
+-- ============================================================
+--  EXTRAS + SEGUNDO BUCLE (features del original)
+-- ============================================================
+local WhiteOverlay = New("Frame", { Parent = Gui, Size = UDim2.new(1, 0, 1, 0),
+    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false, ZIndex = 9999 }, Gui)
+
+local Extras = Hub.Tab("Extras")
+Extras:Separator("ATTACK")
+Extras:Toggle("White Screen", false, function(on) F.WhiteScreen = on; WhiteOverlay.Visible = on end)
+Extras:Toggle("Magnet", false, function(on) F.Magnet = on end)
+Extras:Toggle("Bring Mob Fast", false, function(on) F.BringFast = on end)
+Extras:Toggle("Super Bring Mob", false, function(on) F.SuperBring = on end)
+Extras:Toggle("Remove Attack", false, function(on) F.RemoveAttack = on end)
+Extras:Toggle("Delete Attack FIx", false, function(on) F.DeleteAttackFix = on end)
+Extras:Toggle("Remove Damage", false, function(on) F.RemoveDamage = on end)
+Extras:Toggle("Auto Dought Boss", false, function(on) F.AutoDoughtBoss = on end)
+Extras:Separator("VISUAL / MISC")
+Extras:Toggle("RTX Mode", false, function(on) F.RTX = on
+    pcall(function()
+        game:GetService("Lighting").Technology = on and Enum.Technology.Future or Enum.Technology.ShadowMap
+    end)
+end)
+Extras:Toggle("Infinite Obversation Range", false, function(on) F.InfObRange = on end)
+Extras:Toggle("Start Bounty Lock", false, function(on) F.StartBountyLock = on end)
+Extras:Separator("STATS")
+Extras:Toggle("Melee", false, function(on) F.StatMelee = on end)
+Extras:Toggle("Defense", false, function(on) F.StatDefense = on end)
+Extras:Toggle("Sword", false, function(on) F.StatSword = on end)
+Extras:Toggle("Gun", false, function(on) F.StatGun = on end)
+Extras:Toggle("Devil Fruit", false, function(on) F.StatFruit = on end)
+
+local function FarmMob(name)
+    local mob = Hub.FindMob(name)
+    if mob then
+        if F.BringMob or F.BringFast or F.SuperBring then Hub.BringMob(mob, F.SuperBring and 1 or (F.BringFast and 2 or (F.BringDist or 4))) end
+        if F.FastAttack then Hub.FastAttack(mob, F.FastSpeed or 5)
+        else Hub.TP(mob.HumanoidRootPart.CFrame, 300); Attack(mob) end
+        return true
+    end
+    return false
+end
+
+local function FireSkill(key)
+    local tool = Char() and Char():FindFirstChildOfClass("Tool")
+    if not tool then return end
+    local act = tool:FindFirstChildOfClass("Activation")
+    local skill = act and act:FindFirstChild(key)
+    if skill then pcall(function() skill:FireServer() end) end
+end
+
+local function UseSkill(key)
+    local tool = Char() and Char():FindFirstChildOfClass("Tool")
+    if tool then pcall(function() tool:Activate() end) end
+    FireSkill(key)
+end
+
+local function AddStat(name, amt)
+    pcall(function() Call("AddStats", name, amt or 100) end)
+end
+
+local acc2 = 0
+RunService.Heartbeat:Connect(function(dt)
+    acc2 = acc2 + dt
+    local slow2 = acc2 > 0.25
+    if slow2 then acc2 = 0 end
+    pcall(function()
+        local hrp, hum = HRP(), Hum()
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        -- Skills
+        if F.SkillZ and slow2 then UseSkill("Z") end
+        if F.SkillX and slow2 then UseSkill("X") end
+        if F.SkillC and slow2 then UseSkill("C") end
+        if F.SkillV and slow2 then UseSkill("V") end
+
+        -- Infinite stats
+        if F.InfEnergy then
+            pcall(function()
+                local e = LP.Character:FindFirstChild("Energy")
+                if e then e.Value = 100 end
+            end)
+        end
+        if F.InfAbility or F.InfGeppo or F.InfSoru then
+            pcall(function()
+                local c = LP.Character
+                local e = c and c:FindFirstChild("Energy")
+                if e then e.Value = 100 end
+            end)
+        end
+        if F.DodgeNoCd then
+            pcall(function()
+                local d = LP.Character and LP.Character:FindFirstChild("DodgeCooldown")
+                if d then d.Value = 0 end
+            end)
+        end
+        if F.RemoveDamage then
+            pcall(function() hum:SetAttribute("DamageTaken", 0) end)
+            pcall(function() hum.MaxHealth = math.huge end)
+        end
+
+        -- Magnet: trae todos los mobs cercanos
+        if F.Magnet or F.BringFast or F.SuperBring then
+            for _, m in next, Hub.Enemies() do
+                local mhrp = m:FindFirstChild("HumanoidRootPart")
+                if mhrp and (mhrp.Position - hrp.Position).Magnitude < 300 then
+                    Hub.BringMob(m, F.SuperBring and 1 or (F.BringFast and 2 or 4))
+                end
+            end
+        end
+
+        -- Remove Attack: limpia partes de ataque del personaje
+        if F.RemoveAttack or F.DeleteAttackFix then
+            pcall(function()
+                for _, d in next, Char():GetDescendants() do
+                    if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then d.CanCollide = false end
+                end
+            end)
+        end
+
+        -- Walk on water
+        if F.WalkWater then
+            pcall(function() hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.5, 0) end)
+        end
+
+        -- Lock Level
+        if F.LockLevel and slow2 then
+            pcall(function() Call("SetLevelLock", F.LockLv or 1) end)
+        end
+
+        -- Stats
+        if F.StatMelee and slow2 then AddStat("Melee") end
+        if F.StatDefense and slow2 then AddStat("Defense") end
+        if F.StatSword and slow2 then AddStat("Sword") end
+        if F.StatGun and slow2 then AddStat("Gun") end
+        if F.StatFruit and slow2 then AddStat("Devil Fruit") end
+
+        -- Melee autos
+        if F.AutoSuperhuman and slow2 then Call("BuySuperhuman") end
+        if F.AutoDeathStep and slow2 then Call("BuyDeathStep") end
+        if F.AutoSharkman and slow2 then Call("BuySharkmanKarate", true) end
+        if F.AutoElectricClaw and slow2 then Call("BuyElectricClaw", "Start") end
+        if F.AutoDragonTalon and slow2 then Call("BuyDragonTalon") end
+        if F.AutoRainbowHaki and slow2 then Call("BuyHaki", "RainbowHaki") end
+        if F.AutoObservation and slow2 then Call("BuyHaki", "Observation") end
+        if F.AutoRace and slow2 then Call("ActivateRace") end
+
+        -- Bosses por nombre (Sea 1)
+        if F.AutoSaber and not FarmMob("Saber") and slow2 then Hub.Hop() end
+        if F.AutoLegendary and not FarmMob("Legendary Sword") then end
+        if F.AutoBuddy and not FarmMob("Buddy Sword") then end
+        if F.AutoOrder and not FarmMob("Order Sword") then end
+        if F.AutoDoughtBoss and not FarmMob("Dough King") then end
+        if F.AutoMusketeer and not FarmMob("Musketeer Hat") then end
+        if F.AutoSwan and not FarmMob("Swan Glasses") then end
+        if F.AutoRengoku and not FarmMob("Rengoku") then end
+        if F.AutoHallow and not FarmMob("Hallow Scythe") then end
+        if F.AutoBone and not FarmMob("Bone") then end
+        if F.AutoRandomBone and not FarmMob("Random Bone") then end
+
+        -- Bosses genéricos
+        if F.AutoAllBoss and slow2 then
+            local boss = Hub.Enemies()[1]
+            if boss then Hub.TP(boss.HumanoidRootPart.CFrame, 300); Attack(boss) end
+        end
+        if F.AutoAllBossHop and slow2 and not Hub.Enemies()[1] then Hub.Hop() end
+        if F.AutoSaberHop and slow2 and not Hub.FindMob("Saber") then Hub.Hop() end
+        if F.AutoLegendaryHop and slow2 and not Hub.FindMob("Legendary Sword") then Hub.Hop() end
+        if F.AutoBuddyHop and slow2 and not Hub.FindMob("Buddy Sword") then Hub.Hop() end
+        if F.AutoOrderHop and slow2 and not Hub.FindMob("Order Sword") then Hub.Hop() end
+        if F.AutoSwanHop and slow2 and not Hub.FindMob("Swan Glasses") then Hub.Hop() end
+        if F.AutoHallowHop and slow2 and not Hub.FindMob("Hallow Scythe") then Hub.Hop() end
+        if F.AutoEliteHunter and slow2 then Call("EliteHunter") end
+        if F.AutoEliteHunterHop and slow2 then Hub.Hop() end
+        if F.AutoAdminBoss and slow2 then Call("AdminBoss") end
+        if F.AutoAdminBossHop and slow2 then Hub.Hop() end
+
+        -- Mastery
+        if F.AutoBFMastery then FarmMob("Fishman Warrior") end
+        if F.AutoGunMastery then FarmMob("Pirate") end
+        if F.AutoFactory and slow2 then Call("Factory") end
+        if F.AutoMystic and slow2 then Call("MysticIsland") end
+        if F.AutoEctoplasm and slow2 then Call("Ectoplasm") end
+        if F.AutoYama and slow2 then Call("Yama") end
+        if F.AutoEvoRace and slow2 then Call("EvoRace") end
+        if F.AutoBartilo and slow2 then Call("BartiloQuest") end
+        if F.AutoHolyTorch and slow2 then Call("HolyTorch") end
+
+        -- Sea 2 / 3
+        if F.AutoSecondSea and slow2 then Call("SecondSea") end
+        if F.AutoThirdSea and slow2 then Call("ThirdSea") end
+        if F.AutoObservationFarm and slow2 then Call("ObservationFarm") end
+        if F.AutoObservationHop and slow2 then Hub.Hop() end
+        if F.AutoEnhance and slow2 then Call("Enhance") end
+        if F.AutoEnhanceHop and slow2 then Hub.Hop() end
+
+        -- Raids
+        if F.AutoSelectDungeon and slow2 then Call("SelectDungeon", F.SelectChip or "Flame") end
+        if F.AutoBuyChip and slow2 then Call("BuyChip", F.SelectChip or "Flame") end
+        if F.AutoStartRaid and slow2 then Call("StartRaid") end
+        if F.AutoDungeon and slow2 then Call("Dungeon") end
+        if F.AutoAwakener and slow2 then Call("Awakener") end
+
+        -- Players
+        if F.AimbotGun and slow2 then
+            for _, pl in next, Players:GetPlayers() do
+                if pl ~= LP and pl.Character then
+                    local t = pl.Character:FindFirstChild("HumanoidRootPart")
+                    if t then Hub.TP(t.CFrame, 300) end
+                    break
+                end
+            end
+        end
+        if F.AimbotSkill and slow2 then UseSkill("Z") end
+        if F.Spectate and F.TargetPlayer then
+            local pl = Players:FindFirstChild(F.TargetPlayer)
+            if pl and pl.Character then pcall(function() Workspace.CurrentCamera.CameraSubject = pl.Character:FindFirstChildOfClass("Humanoid") end) end
+        end
+        if F.TeleportPlayer and F.TargetPlayer then
+            local pl = Players:FindFirstChild(F.TargetPlayer)
+            local t = pl and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if t then Hub.TP(t.CFrame, 300) end
+        end
+        if F.AutoFarmPlayer and slow2 then
+            for _, pl in next, Players:GetPlayers() do
+                if pl ~= LP and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") then
+                    Hub.TP(pl.Character.HumanoidRootPart.CFrame, 300)
+                    Attack(pl.Character)
+                    break
+                end
+            end
+        end
+        if F.StartBountyLock and slow2 then Call("BountyLock", true) end
+
+        -- Fruits
+        if F.AutoBuyFruit and slow2 then Call("BuyFruit", F.SelectFruit or "Dragon") end
+        if F.AutoRandomFruit and slow2 then Call("RandomFruit") end
+        if F.AutoDropFruit and slow2 then Call("DropFruit") end
+        if F.BringAllFruit and slow2 then
+            for _, f in next, Workspace:GetChildren() do
+                if f:IsA("Tool") and f:FindFirstChild("Handle") then
+                    Hub.TP(f.Handle.CFrame, 300)
+                    if firetouchinterest then
+                        pcall(function() firetouchinterest(hrp, f.Handle, true) end)
+                        pcall(function() firetouchinterest(hrp, f.Handle, false) end)
+                    end
+                end
+            end
+        end
+    end)
+end)
