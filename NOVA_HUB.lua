@@ -1349,6 +1349,18 @@ local QUESTS1 = {
     {3200,3224,"Cyborg [Lv. 675] [Boss]","FountainQuest",3,CFrame.new(6252.4,9.3,4941.4)},
     {3225,3249,"Ice Admiral [Lv. 700] [Boss]","FountainQuest",3,CFrame.new(1212.4,20.4,-1429.6)},
     {3250,3274,"Saber Expert [Lv. 200] [Boss]","ColosseumQuest",3,CFrame.new(-1527.2,34.1,-33.2)},
+    -- Lower Skylands (Nv. 150 - 175): islas flotantes después del muelle
+    {150,174,"Sky Bandit [Lv. 150]","LowerSkyQuest",1,CFrame.new(-492.71,65.22,3951.22,0.97,0,0.23,0,1,0,-0.23,0,0.97)},
+    {175,199,"Dark Master [Lv. 175]","LowerSkyQuest",2,CFrame.new(-512.34,78.45,4021.89,-0.13,0,-0.99,0,1,0,0.13,0,-0.99)},
+    -- Upper Skylands Zona 1 (Nv. 450 - 500): entrada y ruinas (primeras nubes)
+    {450,474,"God's Guard [Lv. 450]","UpperSkyQuest",1,CFrame.new(-2180.54,27.82,-6741.55,-0.97,0,0.26,0,1,0,-0.26,0,-0.97)},
+    {475,499,"Shanda [Lv. 475]","UpperSkyQuest",2,CFrame.new(5446.88,601.63,749.46)},
+    {500,524,"Sky Warlord [Lv. 500]","UpperSkyQuest",3,CFrame.new(-6271.6,5472.8,1887.8)}, -- Antes Wysper
+    -- Upper Skylands Zona 2 (Nv. 525 - 575): segunda sub-isla y palacio
+    {525,549,"Royal Squad [Lv. 525]","UpperSkyQuest",4,CFrame.new(2180.54,28.73,-6740.06)},
+    {550,574,"Royal Soldier [Lv. 550]","UpperSkyQuest",5,CFrame.new(2179.99,28.73,-6740.06)},
+    {575,599,"Lightning God [Lv. 575]","UpperSkyQuest",6,CFrame.new(-7125.4,5596.1,111.5)}, -- Antes Thunder God
+},
 }
 local QUESTS2 = {
 {700,724,"Raider [Lv. 700]","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
