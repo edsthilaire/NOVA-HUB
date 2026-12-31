@@ -1337,6 +1337,18 @@ local QUESTS1 = {
     {550,624,"Royal Soldier [Lv. 550]","SkyExp2Quest",2,CFrame.new(-7906.81592,5634.6626,-1411.99194,0,0,-1,0,1,0,1,0,0)},
     {625,649,"Galley Pirate [Lv. 625]","FountainQuest",1,CFrame.new(5259.81982,37.3500175,4050.0293,0.087131381,0,0.996196866,0,1,0,-0.996196866,0,0.087131381)},
     {650,math.huge,"Galley Captain [Lv. 650]","FountainQuest",2,CFrame.new(5259.81982,37.3500175,4050.0293,0.087131381,0,0.996196866,0,1,0,-0.996196866,0,0.087131381)},
+    -- Nuevos enemigos Sea 1 (etapas 3 y jefes, rangos 3000+ para no romper CheckQuest en niveles bajos):
+    {3000,3024,"Gorilla King [Lv. 20] [Boss]","JungleQuest",3,CFrame.new(-1193.9,10.7,-549.8)},
+    {3025,3049,"Yeti [Lv. 105] [Boss]","SnowQuest",3,CFrame.new(1181.7,104.0,-1616.9)},
+    {3050,3074,"Chef [Lv. 55] [Boss]","BuggyQuest1",3,CFrame.new(-1120.5,54.7,4121.2)},
+    {3075,3099,"Vice Admiral [Lv. 130] [Boss]","MarineQuest2",2,CFrame.new(-5010.8,15.1,4383.7)},
+    {3100,3124,"Magma General [Lv. 350] [Boss]","MagmaQuest",3,CFrame.new(-5625.7,55.4,8623.0)},
+    {3125,3149,"Fishman Lord [Lv. 425] [Boss]","FishmanQuest",3,CFrame.new(61352.9,67.2,1029.1)},
+    {3150,3174,"Wysper [Lv. 500] [Boss]","SkyExp1Quest",3,CFrame.new(-6271.6,5472.8,1887.8)},
+    {3175,3199,"Thunder God [Lv. 575] [Boss]","SkyExp2Quest",3,CFrame.new(-7125.4,5596.1,111.5)},
+    {3200,3224,"Cyborg [Lv. 675] [Boss]","FountainQuest",3,CFrame.new(6252.4,9.3,4941.4)},
+    {3225,3249,"Ice Admiral [Lv. 700] [Boss]","FountainQuest",3,CFrame.new(1212.4,20.4,-1429.6)},
+    {3250,3274,"Saber Expert [Lv. 200] [Boss]","ColosseumQuest",3,CFrame.new(-1527.2,34.1,-33.2)},
 }
 local QUESTS2 = {
 {700,724,"Raider [Lv. 700]","Area1Quest",1,CFrame.new(-429.54,71.77,1836.18,-0.22,0,-0.97,0,1,0,0.97,0,-0.22)},
